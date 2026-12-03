@@ -51,7 +51,7 @@ class EmailSenderHandler
 
         $emailData = new EmailData(
             user: $user, 
-            token: $token
+            hashedToken: $token
         );
 
         try {

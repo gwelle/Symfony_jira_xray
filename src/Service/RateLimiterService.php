@@ -29,7 +29,9 @@ class RateLimiterService implements RateLimiterInterface
             );
         }
 
-        return null;
+        return new RateLimitCheckResult(
+            blocked: false
+        );
     }
 
 }

@@ -140,7 +140,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         mappedBy: 'account',
         cascade: ['persist', 'remove'],   //  Permet de persister automatiquement les tokens
         orphanRemoval: true               //  Nettoie les tokens supprimés
-)]
+    )]
     #[Groups([self::GROUP_READ])]
     private Collection $activationTokens;
 
@@ -353,7 +353,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
 
     /**
      * Summary of validatePasswordsMatch
-     * @param \Symfony\Component\Validator\Context\ExecutionContextInterface $context
+     * @param ExecutionContextInterface $context
      * @return void
      */
     public function validatePasswordsMatch(ExecutionContextInterface $context): void

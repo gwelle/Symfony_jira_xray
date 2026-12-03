@@ -53,20 +53,13 @@ class AccountActivationService implements AccountActivationInterface
 
     /**
      * Activates a user account based on the provided token.
-     * Returns an array with status and the token entity if applicable.
-     * @param string $hashedToken The activation token in hashed form.
-     * @return ActivationResult An associative array with 'status' (success, expired, invalid)
+     * @param string $hashedToken The hashed activation token.
+     * @return ActivationResult The result of the activation attempt.
      */
     public function activatedAccount(string $hashedToken): ActivationResult
     {
         // Trim any whitespace from the token
         $hashedToken = trim($hashedToken);
-
-       /*dump([
-            'hashedToken_received' => $hashedToken,
-            'db_token' => $this->activationTokenProvider->findRawByToken($hashedToken)
-        ]);
-        dd("STOP BEFORE ERROR");*/
 
         // 1. Chercher le token **tel quel** dans la DB
         $activationToken = $this->activationTokenProvider->findByToken($hashedToken);
@@ -111,19 +104,14 @@ class AccountActivationService implements AccountActivationInterface
         // 6. Activer le compte utilisateur
         $this->markUserAsActivated($user);
 
-        // 7. Récupérer tous les tokens de l'utilisateur lié et archiver le dernier token
-        $tokens = $this->activationTokenProvider->finfdAllTokensForUser($user);
+        // 7. On met une date d'expiration et on sauvegarge le token courant
+        $activationToken->setExpiredAt(new \DateTimeImmutable());
+        $this->lastActivationTokenProvider->saveLastToken($activationToken);
 
-        // 8. Rechercher le dernier token de l'utilisateur et l'archiver
-        if (!empty($tokens)) {
-            $lastToken = end($tokens); // dernier token généré
-            $lastToken->setExpiredAt(new \DateTimeImmutable());
-            $this->lastActivationTokenProvider->saveLastToken($lastToken);
-        }
-
-       // 9. Supprimer tous les tokens actifs restants
+       // 8. Supprimer tous les tokens actifs restants
        $this->activationTokenProvider->deleteTokensForUser($user);
         
+       // 9. Enregistrer les changements en base
         $this->entityManager->flush();
 
         return new ActivationResult(ActivationStatus::ACTIVATED);
@@ -141,7 +129,4 @@ class AccountActivationService implements AccountActivationInterface
         }
         return false;
     }
-
-    
-
 }

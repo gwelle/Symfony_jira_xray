@@ -37,14 +37,29 @@ class RefreshExpiredTokensCommand extends Command
     /**
      * Execute the command.
      * This command refreshes expired activation tokens.
-     * @param \Symfony\Component\Console\Input\InputInterface $input
-     * @param \Symfony\Component\Console\Output\OutputInterface $output
+     * @param InputInterface $input
+     * @param OutputInterface $output
      * @return int
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $this->expiredTokenRefresh->refreshExpiredTokens();
-        $output->writeln('Expired tokens have been refreshed.');
-        return Command::SUCCESS;
+        try {
+            // Lancer le traitement de renouvellement des tokens.
+            $this->expiredTokenRefresh->refreshExpiredTokens();
+
+            // Afficher un message de confirmation si le traitement réussit.
+            $output->writeln('Expired tokens have been refreshed.');
+
+            return Command::SUCCESS;
+
+        }
+        catch (\Throwable $e) {
+
+            // Afficher un message d'erreur si le traitement échoue.
+            $output->writeln('<error>Une erreur est survenue lors du renouvellement des tokens.</error>');
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
+
+            return Command::FAILURE;
+        }
     }
 }

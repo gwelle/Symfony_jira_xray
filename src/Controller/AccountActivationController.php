@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Response\UserActivatedResponse;
 use App\Response\ResendMailResponse;
+use App\Response\RedirectFrontEndResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -21,6 +22,8 @@ use Symfony\Component\Messenger\MessageBusInterface;
 
 final class AccountActivationController extends AbstractController
 {
+
+    private string $frontendLoginUrl;
 
     /**
      * Constructor.
@@ -36,7 +39,9 @@ final class AccountActivationController extends AbstractController
         private ExpiredTokenRefreshInterface $expiredTokenRefreshGenerator,
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus
-    ) {}
+    ) {
+        $this->frontendLoginUrl = $_ENV['URL_LOGIN_FRONT'].'/login';
+    }
 
     /**
      * Activates a user account based on the provided token.
@@ -45,19 +50,22 @@ final class AccountActivationController extends AbstractController
      * @return UserActivatedResponse A redirect response to the frontend login page with query parameters indicating success or failure.
      */
     #[Route('/api/users/activate_account/{token}', name: 'user_activate', methods: ['GET'])]
-    public function activate(string $token): UserActivatedResponse
+    public function activate(string $token): UserActivatedResponse|RedirectFrontEndResponse
     {
-        $results = $this->accountActivation->activatedAccount($token);
-        $status = $results->status ?? null;
+        $hashedToken = hash('sha256', $token);
+        /*dump([
+        'raw_token_length' => strlen($token),
+        'hashed_token' => $hashedToken,
+        ]);*/
+
+        $results = $this->accountActivation->activatedAccount($hashedToken);
+        $status = $results->status->value ?? null;
         try {
             switch ($status) {
                 case 'success':
-                    return new UserActivatedResponse(
-                        ["status" => "Account activated"], 200);
-                    /*return new RedirectFrontendResponse(['activated' => 1]);*/
+                    return new RedirectFrontendResponse(['activation' =>  'success']);
                 case 'already_activated':
-                    return new UserActivatedResponse(
-                        ["status" => "Account already activated"], 200);
+                    return new RedirectFrontendResponse(['activation' =>  'already_activated']);
                 case 'expired':
                     $tokenExpired = $results->data ?? null; // objet ActivationToken
                     $user = $tokenExpired->getAccount();
@@ -71,25 +79,17 @@ final class AccountActivationController extends AbstractController
                         $user->getId(),
                         $newToken
                     ));
-                    return new UserActivatedResponse(
-                        ["error" => "Token expired"], 410
-                    );
+                    return new RedirectFrontendResponse(['activation' =>  'expired']);
                 case 'blocked':
-                    return new UserActivatedResponse(
-                        ["error" => "Max resend reached"], 429
-                    );
+                    return new RedirectFrontendResponse(['activation' =>  'many_too_requests']);
                 case 'invalid':
                 default:
-                    return new UserActivatedResponse(
-                        ["error" => "Invalid Token"], 400
-                    );
+                    return new RedirectFrontendResponse(['activation' =>  'invalid']);
                 }
             }
             
         catch (\Throwable $e) {
-            // Retourne toujours un JSON pour Jest
-            return new UserActivatedResponse(
-                ["error" => "internal error", "message" => $e->getMessage()], 500);  
+            return new RedirectFrontendResponse(['activation' => 'error']);
         }
     }
 

@@ -29,8 +29,8 @@ final class RegistrationEmailStrategy implements EmailStrategyInterface
     public function buildEmail(EmailData $data): Email
     {
         // Récupérer le token d'activation
-        $hashedToken = $data->hashedToken;
-        if(!$hashedToken){
+        $plainToken = $data->plainToken;
+        if(!$plainToken){
             throw new EmailBuildException("Aucun token d'activation trouvé pour l'utilisateur : {$data->user->getEmail()}");
         }
 
@@ -42,7 +42,7 @@ final class RegistrationEmailStrategy implements EmailStrategyInterface
         }
 
         // Construire l'URL d'activation
-        $rawActivationUrl = $this->activationAccountUrl . "/activate_account/" . urlencode($hashedToken);
+        $rawActivationUrl = $this->activationAccountUrl . "/activate_account/" . urlencode($plainToken);
         if (!filter_var($rawActivationUrl, FILTER_VALIDATE_URL)) {
             throw new EmailBuildException("Activation URL invalide : {$rawActivationUrl}");
         }

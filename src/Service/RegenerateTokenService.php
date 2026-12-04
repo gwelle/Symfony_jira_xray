@@ -48,7 +48,6 @@ class RegenerateTokenService implements RegenerateTokenInterface
         $user->addActivationToken($newToken);
 
         $this->entityManager->persist($newToken);
-        //$this->entityManager->flush();
 
         return $newPlainToken;
     } 

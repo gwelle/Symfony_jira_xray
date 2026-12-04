@@ -6,13 +6,14 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 
 use Symfony\Component\Routing\Attribute\Route;
 use App\Entity\User;
+use App\Entity\ActivationToken;
 use App\Interfaces\AccountActivationInterface;
 use App\Interfaces\GenerateTokenInterface;
+use App\Interfaces\RegenerateTokenInterface;
 use App\Interfaces\ExpiredTokenRefreshInterface;
 use App\Message\EmailSender;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Doctrine\ORM\EntityManagerInterface;
-use App\Response\UserActivatedResponse;
 use App\Response\ResendMailResponse;
 use App\Response\RedirectFrontEndResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -29,6 +30,7 @@ final class AccountActivationController extends AbstractController
      * Constructor.
      * @param AccountActivationInterface $accountActivation
      * @param GenerateTokenInterface $tokenGenerator
+     * @param RegenerateTokenInterface $regenerateTokenGenerator
      * @param ExpiredTokenRefreshInterface $expiredTokenRefreshGenerator
      * @param EntityManagerInterface $entityManager
      * @param MessageBusInterface $bus
@@ -36,6 +38,7 @@ final class AccountActivationController extends AbstractController
     public function __construct(
         private AccountActivationInterface $accountActivation,
         private GenerateTokenInterface $tokenGenerator,
+        private RegenerateTokenInterface $regenerateTokenGenerator,
         private ExpiredTokenRefreshInterface $expiredTokenRefreshGenerator,
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus
@@ -47,17 +50,13 @@ final class AccountActivationController extends AbstractController
      * Activates a user account based on the provided token.
      * Redirects to the frontend login page with activation status.
      * @param string $token The activation token from the URL.
-     * @return UserActivatedResponse A redirect response to the frontend login page with query parameters indicating success or failure.
+     * @return RedirectFrontEndResponse A redirect response to the frontend login page with query parameters indicating success or failure.
      */
     #[Route('/api/users/activate_account/{token}', name: 'user_activate', methods: ['GET'])]
-    public function activate(string $token): UserActivatedResponse|RedirectFrontEndResponse
+    public function activate(string $token): RedirectFrontEndResponse
     {
         $hashedToken = hash('sha256', $token);
-        /*dump([
-        'raw_token_length' => strlen($token),
-        'hashed_token' => $hashedToken,
-        ]);*/
-
+    
         $results = $this->accountActivation->activatedAccount($hashedToken);
         $status = $results->status->value ?? null;
         try {
@@ -115,32 +114,42 @@ final class AccountActivationController extends AbstractController
             'isActivated' => false
         ]);
 
+        // handled : adresse inconnue ou compte déjà activé
+        // 200 pour éviter de révéler des informations sensibles
         if (!$user) {
-            return new ResendMailResponse(
-                ['status' => 'handled', 'info' => 'Checking resend email'], 404);
+            return new ResendMailResponse(['resend' => 'handled'],200);
         }
-
-        // Générer un nouveau token
-        $token = $this->tokenGenerator->generateToken($user);
 
         // Appliquer le rate limiter
         $limiter = $tokenInvalidLimiter->create($email);
 
         // Vérifier si la limite est atteinte
         if (!$limiter->consume(1)->isAccepted()) {
-            return new ResendMailResponse(
-                ['status' => 'error', 'error' => 'Max resend reached'], 429);
+            return new ResendMailResponse(['resend' => 'many_too_requests'],429);
         }
+
+        // Récupérer le token actif de l'utilisateur
+        $activationToken = $user->getActivationTokens()->first();
+
+        if (!$activationToken instanceof ActivationToken) {
+            return new ResendMailResponse(['resend' => 'error'], 500);
+        }
+       
+        // Générer un nouveau token en remplaçant l'ancien
+        $plainToken = $this->regenerateTokenGenerator->regenerateToken($activationToken);
+
+        // Enregistrer en base de données le nouveau token et l'archivage de l'ancien
+        // avant de déclencher l'envoi de l'e-mail.
+        $this->entityManager->flush();
 
         // Renvoyer l’e-mail
         $this->bus->dispatch(new EmailSender(
                         'automatic_resend',
                         $user->getId(),
-                        $token
-                    ));
+                        $plainToken
+        ));
 
-        return new ResendMailResponse(
-            ['status' => 'resend', 'info' => 'Checking resend email'], 200);
+        return new ResendMailResponse(['resend' => 'success'],200);
     }
 
     /**

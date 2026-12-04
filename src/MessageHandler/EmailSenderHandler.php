@@ -51,7 +51,7 @@ class EmailSenderHandler
 
         $emailData = new EmailData(
             user: $user, 
-            hashedToken: $token
+            plainToken: $token
         );
 
         try {
@@ -59,7 +59,7 @@ class EmailSenderHandler
             $this->emailSender->sendEmail($strategy, $emailData);
         } 
         catch (\InvalidArgumentException $e) {
-            $this->logger->error("Unknown email strategy: {$message->strategyName}");
+            $this->logger->error("Unknown email strategy: {$message->strategyName}", ['exception' => $e]);
             return;
         }
     }

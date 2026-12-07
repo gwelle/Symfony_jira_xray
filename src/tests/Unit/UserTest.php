@@ -63,7 +63,7 @@ class UserTest extends TestCase
 
     /**
      * Summary of validateUserPasswords
-     * @return \Symfony\Component\Validator\ConstraintViolationListInterface
+     * @return ConstraintViolationListInterface
      */
     private function validateUserPasswords(): ConstraintViolationListInterface
     {

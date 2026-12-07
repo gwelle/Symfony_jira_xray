@@ -29,6 +29,13 @@ final class AutomaticResendEmailStrategy  implements EmailStrategyInterface
      */
     public function buildEmail(EmailData $data): Email
     {
+        
+        $plainToken = $data->plainToken;
+
+        if (!$plainToken) {
+            throw new EmailBuildException("Aucun token d'activation trouvé pour l'utilisateur : {$data->user->getEmail()}");
+        }
+
         $user = $data->user;
 
         // Valider l'adresse email de l'utilisateur
@@ -36,8 +43,8 @@ final class AutomaticResendEmailStrategy  implements EmailStrategyInterface
             throw new EmailBuildException("Adresse email invalide : {$user->getEmail()}");
         }
 
-        // Construire l'URL de renvoi
-        $rawResendUrl = $this->activationAccountUrl . "/resend_activation_account/".urlencode($user->getEmail());
+        // Construire l'URL d'activation
+        $rawResendUrl = $this->activationAccountUrl . "/activate_account/".urlencode($plainToken);
         if (!filter_var($rawResendUrl, FILTER_VALIDATE_URL)) {
             throw new EmailBuildException("Resend URL invalide : {$rawResendUrl}");
         }

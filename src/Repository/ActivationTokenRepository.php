@@ -32,6 +32,8 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
     public function findByToken(string $hashedToken): ?ActivationToken
     {
         return $this->createQueryBuilder('t')
+            ->leftJoin('t.account', 'u')
+            ->addSelect('u')
             ->andWhere('t.hashedToken = :token')
             ->setParameter('token', $hashedToken)
             ->getQuery()
@@ -69,26 +71,25 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
 
     /**
      * Finds recent valid activation tokens created within the specified interval.
-     * @param \DateInterval|null $interval The time interval to look back from now. Defaults to 1 hour if null.
      * @param int $limit The maximum number of tokens to retrieve.
      * @return ActivationToken[] An array of recent valid ActivationToken entities.
      */
-    public function findExpiredTokens(?\DateInterval $interval = null, int $limit = 50): array
+    public function findExpiredTokens(int $limit = 50): array
     {
         try{
-            $interval ??= new \DateInterval('PT1H'); // défaut : 1 heure
-            $since = (new \DateTimeImmutable())->sub($interval);
+            $expirationDate = new \DateTimeImmutable('-24 hours');
 
-            $qb = $this->createQueryBuilder('t')
-                ->join('t.account', 'u')      // join pour éviter N+1
-                ->addSelect( 'u')
+            return $this->createQueryBuilder('t')
+                ->join('t.account', 'u')
+                ->addSelect('u')
                 ->andWhere('t.expiredAt IS NULL')
-                ->andWhere('t.createdAt >= :since')
-                ->setParameter('since', $since)
-                ->orderBy('t.createdAt', 'DESC')
-                ->setMaxResults($limit);
-
-            return $qb->getQuery()->getResult();
+                ->andWhere('t.createdAt <= :expirationDate')
+                ->andWhere('u.isActivated = false')
+                ->setParameter('expirationDate', $expirationDate)
+                ->orderBy('t.createdAt', 'ASC')
+                ->setMaxResults($limit)
+                ->getQuery()
+                ->getResult();
         }
         catch (\Exception $e) {
             throw new \RuntimeException('Impossible de récupérer les tokens récents', 0, $e);
@@ -114,5 +115,16 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
 
         return $qb ? $qb['hashedToken'] : null;
     }
+
+    public function findRawByToken(string $hashedToken)
+    {
+        return $this->createQueryBuilder('t')
+            ->select('t.hashedToken')
+            ->andWhere('t.hashedToken = :token')
+            ->setParameter('token', $hashedToken)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }   
+
 
 }

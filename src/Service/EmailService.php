@@ -8,6 +8,7 @@ use App\Interfaces\EmailStrategyInterface;
 use App\Strategy\EmailData;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
+use App\Exception\EmailBuildException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class EmailService implements EmailSenderInterface{
@@ -39,9 +40,10 @@ class EmailService implements EmailSenderInterface{
      */
     public function sendEmail(EmailStrategyInterface $strategy, EmailData $data): void
     {
+        $user = $data->user;
+        
         try {
             $email = $strategy->buildEmail($data);
-            $user = $data->user;
             $this->mailer->send($email);
             $this->logger->info("Email envoyé à {$user->getEmail()} avec stratégie " . $strategy->getName());
 

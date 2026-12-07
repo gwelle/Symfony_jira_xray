@@ -7,19 +7,21 @@ use App\State\UserCreationProcessor;
 use App\State\UserEmailProcessor;
 use App\Entity\User;
 use App\Entity\ActivationToken;
-use App\Service\UserService;
-use App\Service\ActivationService;
+
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Security\Core\User\PasswordUpgraderInterface;
 use Psr\Log\LoggerInterface;
 use ApiPlatform\Metadata\Operation; 
 use ApiPlatform\State\ProcessorInterface;
+use App\Interfaces\GenerateTokenInterface;
+
 use \Faker\Generator;
 use Faker\Factory; 
 use PHPUnit\Framework\MockObject\MockObject;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use \Symfony\Component\Messenger\Envelope;
-use App\Message\SendConfirmationEmail;
+use App\Message\EmailSender;
 
 
 class ProcessorTest extends TestCase
@@ -28,14 +30,14 @@ class ProcessorTest extends TestCase
     private ?User $user;
     private ?ActivationToken $activationToken;
     private MockObject|UserPasswordHasherInterface $userPasswordHasher;
-    private MockObject|ActivationService $activationService;
+    private MockObject|GenerateTokenInterface $tokenGenerator;
     private MockObject|LoggerInterface $logger;
     
     /** @var MockObject|ProcessorInterface<object|null, object|null> */
     private MockObject|ProcessorInterface $processor;
     private MockObject|Operation $operation;
     private MockObject|EntityManagerInterface $entityManager;
-    private MockObject|UserService $userService;
+    private MockObject|PasswordUpgraderInterface $passwordUpgrader;
     private MockObject|MessageBusInterface $bus;
 
     protected function setUp(): void
@@ -65,8 +67,8 @@ class ProcessorTest extends TestCase
         $this->user = null;
         $this->activationToken = null;
         unset($this->userPasswordHasher);
-        unset($this->userService);
-        unset($this->activationService);
+        unset($this->passwordUpgrader);
+        unset($this->tokenGenerator);
         unset($this->logger);
         unset($this->processor);
         unset($this->operation);
@@ -82,12 +84,12 @@ class ProcessorTest extends TestCase
     public function initStubAndMocks(): void
     {
         $this->userPasswordHasher = $this->createStub(UserPasswordHasherInterface::class);
-        $this->activationService = $this->createStub(ActivationService::class);
+        $this->tokenGenerator = $this->createStub(GenerateTokenInterface::class);
         $this->logger = $this->createMock(LoggerInterface::class);
         $this->processor = $this->createMock(ProcessorInterface::class);
         $this->operation = $this->createStub(Operation::class);
         $this->entityManager = $this->createMock(EntityManagerInterface::class);
-        $this->userService = $this->createMock(UserService::class);
+        $this->passwordUpgrader = $this->createMock(PasswordUpgraderInterface::class);
         $this->bus = $this->createMock(MessageBusInterface::class);
     }
 
@@ -103,8 +105,8 @@ class ProcessorTest extends TestCase
             $userCreationProcessor = new UserCreationProcessor(
                 $this->processor,
                 $this->userPasswordHasher,
-                $this->userService,
-                $this->activationService,
+                $this->passwordUpgrader,
+                $this->tokenGenerator,
                 $this->logger
             );
             return $userCreationProcessor->process($data, $this->operation);
@@ -173,6 +175,12 @@ class ProcessorTest extends TestCase
         $this->activationToken->setPlainToken("");
     }
 
+    private function setUserId(int $id): void
+    {
+        $reflection = new \ReflectionProperty(User::class, 'id');
+        $reflection->setValue($this->user, $id);
+    }
+
     /**
      * Summary of test_process_user_creation
      * @return void
@@ -180,7 +188,7 @@ class ProcessorTest extends TestCase
     public function test_process_user_creation(): void
     {
         $this->userPasswordHasher->method('hashPassword')->willReturn('hashed_password');
-        $this->activationService->method('generateToken')->willReturn('fake_new_token');
+        $this->tokenGenerator->method('generateToken')->willReturn('fake_new_token');
         
         $this->logger->expects($this->never())->method('error');
 
@@ -211,7 +219,9 @@ class ProcessorTest extends TestCase
 
         $this->expectsProcessorNeverCalled();
 
-        $this->expectsLogger("error", 'Processor reçu une donnée non conforme');
+        $this->expectException(\InvalidArgumentException::class);
+        
+        $this->expectExceptionMessage('Le Processor a reçu une donnée non conforme : User attendu.');
 
         $result = $this->userProcessorResult(new \stdClass(), UserCreationProcessor::class);
 
@@ -228,7 +238,7 @@ class ProcessorTest extends TestCase
 
         $this->expectsProcessorNeverCalled();
 
-        $this->expectsLogger("error", 'Mot de passe manquant, utilisateur non créé.');
+        $this->expectExceptionMessage('Mot de passe manquant, utilisateur non créé.');
 
         $result = $this->userProcessorResult($this->user, UserCreationProcessor::class);
         
@@ -241,7 +251,7 @@ class ProcessorTest extends TestCase
      */
     public function test_process_generation_token_throws_exception(): void
     {
-        $this->activationService
+        $this->tokenGenerator
             ->method('generateToken')
             ->willThrowException(new \Exception('Error generating token'));
 
@@ -251,9 +261,11 @@ class ProcessorTest extends TestCase
 
         $this->clearPlainToken();
 
-        $result = $this->userProcessorResult($this->user, UserCreationProcessor::class);
-        
-        $this->assertNull($result);
+        $this->expectException(\Exception::class);
+
+        $this->expectExceptionMessage('Error generating token');
+
+        $this->userProcessorResult($this->user, UserCreationProcessor::class);
     }
 
     /**
@@ -262,21 +274,23 @@ class ProcessorTest extends TestCase
      */
     public function test_process_user_email_sending_flush_and_token_cleared(): void{
 
+        $this->setUserId(1);
+        $id = $this->user->getId();
+
         $this->expectsProcessOnce();
         
         $this->bus->expects($this->once())
             ->method('dispatch')
             ->with($this->callback(function ($message) {
-                return $message instanceof SendConfirmationEmail;
-            }))
-            ->willReturn(new Envelope(new SendConfirmationEmail(
-                $this->user->getEmail(),
-                $this->activationToken->getPlainToken(),
-                $this->user->getFullName(),
-                false
-            )));
+                return $message instanceof EmailSender;
+        }))
+        ->willReturn(new Envelope(new EmailSender(
+            'registration_send',
+            $id,
+            $this->activationToken->getPlainToken(),
+        )));
         
-        $this->expectsLogger("info","Email de confirmation envoyé à l'utilisateur");
+        $this->expectsLogger("info","Email de confirmation envoyé avec succès");
 
         $this->addTokenToUser();
 
@@ -295,15 +309,23 @@ class ProcessorTest extends TestCase
      */
     public function test_process_user_email_sending_failure(): void{
 
+        $this->setUserId(2);
+
         $this->expectsProcessOnce();
 
-        $this->expectsLogger("error","Erreur lors de l’envoi de l’email de confirmation");
+        $this->bus->expects($this->once())
+        ->method('dispatch')
+        ->willThrowException(new \Exception('Erreur lors de l\'envoi du mail de confirmation'));
+
+        $this->expectsLogger("error","Erreur lors de l'envoi du mail de confirmation");
 
         $this->addTokenToUser();
 
+        $this->expectException(\Exception::class);
+
+        $this->expectExceptionMessage('Erreur lors de l\'envoi du mail de confirmation');
+
         $result = $this->userProcessorResult($this->user, UserEmailProcessor::class);
-        
-        $this->assertNull($result);
     }
 
     /**
@@ -314,7 +336,7 @@ class ProcessorTest extends TestCase
 
         $this->expectsProcessOnce();
 
-        $this->expectsLogger("warning","Utilisateur sans email ou token : email non envoyé");
+        $this->expectsLogger("warning","Email ou token absent : email non envoyé");
 
         $this->clearPlainToken(); //ou $this->user->setEmail("");
 
@@ -338,7 +360,7 @@ class ProcessorTest extends TestCase
         $this->entityManager->expects($this->never())->method('flush');
 
         // Le logger doit signaler l’absence de token
-        $this->expectsLogger('warning', 'Utilisateur sans email ou token : email non envoyé');
+        $this->expectsLogger('warning', 'Email ou token absent : email non envoyé');
 
         // L’utilisateur n’a volontairement aucun token (collection vide)
         $this->user->getActivationTokens()->clear();

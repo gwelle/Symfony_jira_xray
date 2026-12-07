@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Entity\ActivationToken;
 use App\Interfaces\RegenerateTokenInterface;
+use App\Interfaces\LastActivationTokenProviderInterface;
 use Doctrine\ORM\EntityManagerInterface;
 
 class RegenerateTokenService implements RegenerateTokenInterface
@@ -12,37 +13,42 @@ class RegenerateTokenService implements RegenerateTokenInterface
      * Constructor for RegenerateTokenService.
      * @param EntityManagerInterface $entityManager The entity manager for database operations.
      */
-    public function __construct(private EntityManagerInterface $entityManager) {}
+    public function __construct(private EntityManagerInterface $entityManager,
+    private LastActivationTokenProviderInterface $lastActivationTokenProvider) {}
 
     /**
      * Regenerates an activation token based on an old activation token.
-     *
      * @param ActivationToken $oldActivationToken The old activation token to be replaced.
      * @return string The newly generated plain activation token.
-     * @throws \Exception If there is an error during token regeneration.
      */
     public function regenerateToken(ActivationToken $oldActivationToken): string
     {
-        try{
-            $oldActivationToken->setExpiredAt(new \DateTimeImmutable());
+    
+        $newPlainToken = bin2hex(random_bytes(32));
+        $newHashedToken = hash('sha256',  $newPlainToken);
 
-            $newPlainToken = bin2hex(random_bytes(32));
-            $newHashedToken = hash('sha256',  $newPlainToken);
+        $user = $oldActivationToken->getAccount();
 
-            $newToken = new ActivationToken();
-            $newToken->setAccount($oldActivationToken->getAccount());
-            $newToken->setHashedToken($newHashedToken);
-            $newToken->setCreatedAt(new \DateTimeImmutable());
-            $newToken->setExpiredAt(null);
-            $oldActivationToken->getAccount()->addActivationToken($newToken);
+        /*
+         * Si la génération du token échoue (les deux lignes ci-dessus), on ne crée pas un nouveau token,
+         * mais au moins l'ancien token possède une date d'expiration. Voilà on place maintenant 
+         * l'instruction ci-dessous après
+         */
+        $oldActivationToken->setExpiredAt(new \DateTimeImmutable());
 
-            $this->entityManager->persist($newToken);
-            $this->entityManager->flush();
+        $this->lastActivationTokenProvider->saveLastToken($oldActivationToken);
 
-            return $newPlainToken;
-        } 
-        catch (\Exception $e) {
-            throw new \Exception('Error regenerating token: ' . $e->getMessage());
-        }
-    }
+        $user->removeActivationToken($oldActivationToken);
+
+        $newToken = new ActivationToken();
+        $newToken->setAccount($user);
+        $newToken->setHashedToken($newHashedToken);
+        $newToken->setCreatedAt(new \DateTimeImmutable());
+        $newToken->setExpiredAt(null);
+        $user->addActivationToken($newToken);
+
+        $this->entityManager->persist($newToken);
+
+        return $newPlainToken;
+    } 
 }

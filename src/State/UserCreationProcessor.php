@@ -24,7 +24,7 @@ class UserCreationProcessor implements ProcessorInterface
      * @param ProcessorInterface $processor The next processor in the chain.
      * @param UserPasswordHasherInterface $passwordHasher The password hasher service.
      * @param PasswordUpgraderInterface $passwordUpgrader The password upgrader service.
-     * @param GenerateTokenInterface $generate The token generation service.
+     * @param GenerateTokenInterface $tokenGenerator The token generation service.
      * @param LoggerInterface $logger The logger service.
      */
     public function __construct(

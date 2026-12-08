@@ -13,6 +13,8 @@ if (!apiUrl || !tokenInvalid || !tokenExpired || !fakeUserEmail || !frontEndUrl)
 }
 
 let activationToken = "";
+let activationLink = "";
+let response;
 
 describe('Activate User Account', () => {
   it('should create user, retrieve token, and activate successfully', async () => {
@@ -26,33 +28,48 @@ describe('Activate User Account', () => {
     await new Promise(resolve => setTimeout(resolve, 2000));
 
     // ===  Récupération du token pour ce user ===
-    const activationLink = await getActivationLinkFromMailHog(payload.email);
-    const activationToken = extractActivationToken(activationLink);
+    activationLink = await getActivationLinkFromMailHog(payload.email);
+    activationToken = extractActivationToken(activationLink);
 
     // === Activation de l'utilisateur ===
-    const { response } = await activateUser(apiUrl, activationToken);
+    ({ response } = await activateUser(apiUrl, activationToken));
     expect(response.status).toBe(302);
 
     // === Vérification de la redirection après activation ===
     const redirectUrl = response.headers.get('location');
     expect(redirectUrl).toBeDefined();
     expect(redirectUrl).toContain(`${frontEndUrl}/login?activation=success`);
+    console.log(`Redirect URL: ${redirectUrl}`);
 
   });
 
-  /*it('should return a message already activated', async () => {
-    const { response } = await activateUser(apiUrl, activationToken);
-    const data = await expectValidResponse(response, 200);
-    expect(data.status).toMatch(/Account already activated/);
+  it('should return a message already activated', async () => {
+    
+    ({ response } = await activateUser(apiUrl, activationToken));
+    expect(response.status).toBe(302);
+
+    // === Vérification de la redirection après activation ===
+    const redirectUrl = response.headers.get('location');
+    expect(redirectUrl).toBeDefined();
+    expect(redirectUrl).toContain(`${frontEndUrl}/login?activation=already_activated`);
+    console.log(`Redirect URL: ${redirectUrl}`);
+
   });
 
   it('should return a message invalid token', async () => {
-    const { response } = await activateUser(apiUrl, tokenInvalid);
-    const data = await expectValidResponse(response, 400);
-    expect(data.error).toMatch(/Invalid Token/);
+    activationToken +=  `$`;
+    ({ response } = await activateUser(apiUrl, activationToken));
+    expect(response.status).toBe(302);
+
+    // === Vérification de la redirection après activation ===
+    const redirectUrl = response.headers.get('location');
+    expect(redirectUrl).toBeDefined();
+    expect(redirectUrl).toContain(`${frontEndUrl}/login?activation=invalid`);
+    console.log(`Redirect URL: ${redirectUrl}`);
   });
 
-  it('should return a message token expired', async () => {
+  
+  /*it('should return a message token expired', async () => {
     const getResponse = await fetch(`${apiUrl}/refresh_tokens`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -119,6 +136,6 @@ describe('Activate User Account', () => {
     expect(attempts).toBeLessThanOrEqual(maxAttempts);
     expect(totalAttempts).toBeLessThanOrEqual(maxTotalAttempts);
     
-  });
-*/
+  });*/
+
 });

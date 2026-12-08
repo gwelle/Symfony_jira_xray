@@ -17,6 +17,7 @@ use Symfony\Component\Serializer\Annotation\Groups;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use DateTimeImmutable;
+use Symfony\Component\Serializer\Attribute\Ignore;
 
 #[ApiResource(
     operations: [
@@ -29,7 +30,6 @@ use DateTimeImmutable;
             ]
         ),
         new Get(normalizationContext: ['groups' => [self::GROUP_READ]])
-        
     ]
 )]
 #[UniqueEntity(
@@ -72,6 +72,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     /**
      * @var string The hashed password
      */
+    #[Ignore]
     #[ORM\Column(nullable: true)]
     private ?string $password = null;
 

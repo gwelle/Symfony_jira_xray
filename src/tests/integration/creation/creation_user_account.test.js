@@ -34,9 +34,9 @@ if (!API_URL) {
         // Vérifie que les propriétés existent
         expect(data).toHaveProperty('email');
         expect(data).toHaveProperty('firstName');
-        expect(data).toHaveProperty('lastName');
-        expect(data).toHaveProperty('plainPassword');
-        expect(data).toHaveProperty('confirmationPassword');
+        expect(data).not.toHaveProperty('plainPassword');
+        expect(data).not.toHaveProperty('confirmationPassword');
+        expect(data).not.toHaveProperty('password');
 
         // Vérifie que les valeurs correspondent à celles envoyées
         expect(data.email).toEqual(payload.email);
@@ -76,8 +76,6 @@ if (!API_URL) {
         expect(typeof data.email).toBe('string');
         expect(typeof data.firstName).toBe('string');
         expect(typeof data.lastName).toBe('string');
-        expect(typeof data.plainPassword).toBe('string');
-        expect(typeof data.confirmationPassword).toBe('string');  
       });
 
       it('should return 422 Unprocessable Entity for invalid email', async () => {

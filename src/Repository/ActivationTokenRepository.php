@@ -8,12 +8,11 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use App\Interfaces\ExpiredActivationTokenInterface;
 use App\Interfaces\ActivationTokenProviderInterface;
-use App\Interfaces\ActiveActivationTokenInterface;
 
 /**
  * @extends ServiceEntityRepository<ActivationToken>
  */
-class ActivationTokenRepository extends ServiceEntityRepository implements ActivationTokenProviderInterface, ExpiredActivationTokenInterface, ActiveActivationTokenInterface
+class ActivationTokenRepository extends ServiceEntityRepository implements ActivationTokenProviderInterface, ExpiredActivationTokenInterface
 {
     /**
      * Constructor for ActivationTokenRepository.
@@ -95,36 +94,4 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
             throw new \RuntimeException('Impossible de récupérer les tokens récents', 0, $e);
         }
     }
-
-    /**
-     * Retrieves the current active (non-expired) activation token for a given user.
-     * @param User $user The user whose active token is to be retrieved.
-     * @return string|null The hashed token if found, null otherwise.
-     */
-    public function currentActiveTokenForUser(User $user): ?string
-    {
-        $qb = $this->createQueryBuilder('t')
-        ->select('t.hashedToken')
-        ->where('t.account = :user')
-        ->andWhere('t.expiredAt IS NULL')
-        ->setParameter('user', $user)
-        ->orderBy('t.createdAt', 'DESC')
-        ->setMaxResults(1)
-        ->getQuery()
-        ->getOneOrNullResult();
-
-        return $qb ? $qb['hashedToken'] : null;
-    }
-
-    public function findRawByToken(string $hashedToken)
-    {
-        return $this->createQueryBuilder('t')
-            ->select('t.hashedToken')
-            ->andWhere('t.hashedToken = :token')
-            ->setParameter('token', $hashedToken)
-            ->getQuery()
-            ->getOneOrNullResult();
-    }   
-
-
 }

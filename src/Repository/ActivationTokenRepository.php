@@ -1,4 +1,4 @@
-<?php
+<?php 
 
 namespace App\Repository;
 
@@ -8,6 +8,10 @@ use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use App\Interfaces\ExpiredActivationTokenInterface;
 use App\Interfaces\ActivationTokenProviderInterface;
+use DateTimeImmutable;
+use RuntimeException;
+use Exception;
+use DateInterval;
 
 /**
  * @extends ServiceEntityRepository<ActivationToken>
@@ -40,11 +44,39 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
     }
 
     /**
+     * Finds recent valid activation tokens created within the specified interval.
+     * @param DateInterval|null $interval The time interval to look back from now. Defaults to 1 hour if null.
+     * @param int $limit The maximum number of tokens to retrieve.
+     * @return array<ActivationToken> An array of recent valid ActivationToken entities.
+     */
+    public function findRecentValidToken(?DateInterval $interval = null, int $limit = 50): array
+    {
+        try{
+            $interval ??= new DateInterval('PT1H'); // défaut : 1 heure
+            $since = (new DateTimeImmutable())->sub($interval);
+
+            $qb = $this->createQueryBuilder('t')
+                ->join('t.account', 'u')      // join pour éviter N+1
+                ->addSelect( 'u')
+                ->andWhere('t.expiredAt IS NULL')
+                ->andWhere('t.createdAt >= :since')
+                ->setParameter('since', $since)
+                ->orderBy('t.createdAt', 'DESC')
+                ->setMaxResults($limit);
+
+            return $qb->getQuery()->getResult();
+        }
+        catch (Exception $e) {
+            throw new RuntimeException('Impossible de récupérer les tokens récents', 0, $e);
+        }
+    }
+
+    /**
      * Finds all activation tokens associated with a given user.
      * @param User $user The user whose tokens are to be retrieved.
-     * @return ActivationToken[] An array of ActivationToken entities.
+     * @return array<ActivationToken> An array of ActivationToken entities.
      */
-    public function finfdAllTokensForUser(User $user): array
+    public function findAllTokensForUser(User $user): array
     {
         return $this->createQueryBuilder('t')
             ->andWhere('t.account = :user')
@@ -71,12 +103,12 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
     /**
      * Finds recent valid activation tokens created within the specified interval.
      * @param int $limit The maximum number of tokens to retrieve.
-     * @return ActivationToken[] An array of recent valid ActivationToken entities.
+     * @return array<ActivationToken> An array of ActivationToken entities.
      */
     public function findExpiredTokens(int $limit = 50): array
     {
         try{
-            $expirationDate = new \DateTimeImmutable('-24 hours');
+            $expirationDate = new DateTimeImmutable('-24 hours');
 
             return $this->createQueryBuilder('t')
                 ->join('t.account', 'u')
@@ -90,8 +122,8 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
                 ->getQuery()
                 ->getResult();
         }
-        catch (\Exception $e) {
-            throw new \RuntimeException('Impossible de récupérer les tokens récents', 0, $e);
+        catch (Exception $e) {
+            throw new RuntimeException('Impossible de récupérer les tokens récents', 0, $e);
         }
     }
 }

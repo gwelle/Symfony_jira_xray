@@ -18,13 +18,13 @@ class EmailSenderHandler
     /**
      * Constructor for EmailSenderHandler.
      * @param EmailSenderInterface $emailSender The email sender interface.
-     * @param EmailStrategyRegistry $emailStrategyRegistry The email strategy registry.
+     * @param EmailStrategyRegistry $emailRegistry The email strategy registry.
      * @param UserProviderInterface $userProvider The user provider interface.
      * @param LoggerInterface $logger The logger interface.
      */
     public function __construct(
         private EmailSenderInterface $emailSender,
-        private EmailStrategyRegistry $emailStrategyRegistry,
+        private EmailStrategyRegistry $emailRegistry,
         private UserProviderInterface $userProvider,
         private LoggerInterface $logger
     ){}
@@ -55,7 +55,7 @@ class EmailSenderHandler
         );
 
         try {
-            $strategy = $this->emailStrategyRegistry->get($message->strategyName);
+            $strategy = $this->emailRegistry->get($message->strategyName);
             $this->emailSender->sendEmail($strategy, $emailData);
         } 
         catch (\InvalidArgumentException $e) {

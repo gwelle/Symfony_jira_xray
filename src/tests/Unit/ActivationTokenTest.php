@@ -7,6 +7,7 @@ use App\Entity\User;
 use App\Entity\ActivationToken;
 use Faker\Factory;
 use \Faker\Generator;
+use DateTimeImmutable;
 
 class ActivationTokenTest extends TestCase
 {
@@ -51,7 +52,7 @@ class ActivationTokenTest extends TestCase
         self::$user->setLastName(self::$faker->lastName());
         self::$user->setPlainPassword($password);
         self::$user->setConfirmationPassword($password);
-        self::$user->setCreatedAt(new \DateTimeImmutable());
+        self::$user->setCreatedAt(new DateTimeImmutable());
     }
 
     /**
@@ -90,9 +91,9 @@ class ActivationTokenTest extends TestCase
      */
     public function test_set_createdAt(): void
     {
-        $now = new \DateTimeImmutable();
+        $now = new DateTimeImmutable();
         self::$activationToken->setCreatedAt($now);
-        $this->assertInstanceOf(\DateTimeImmutable::class, self::$activationToken->getCreatedAt());
+        $this->assertInstanceOf(DateTimeImmutable::class, self::$activationToken->getCreatedAt());
         $this->assertSame($now, self::$activationToken->getCreatedAt());
     }
 
@@ -106,13 +107,13 @@ class ActivationTokenTest extends TestCase
         $this->assertFalse(self::$activationToken->isExpired());
         
         // Simuler la création du token il y a 25 heures
-        $past = new \DateTimeImmutable('-25 hours');
+        $past = new DateTimeImmutable('-25 hours');
         self::$activationToken->setExpiredAt($past);
 
         // Le token devrait maintenant être expiré
         $this->assertTrue(self::$activationToken->isExpired());
 
-        $past = new \DateTimeImmutable('+1 hour');
+        $past = new DateTimeImmutable('+1 hour');
         self::$activationToken->setExpiredAt($past);
 
         // Le token devrait toujours être valide
@@ -127,7 +128,7 @@ class ActivationTokenTest extends TestCase
      */
     public function test_token_validity_consistency(): void
     {
-        $expired = new \DateTimeImmutable('-26 hours');
+        $expired = new DateTimeImmutable('-26 hours');
         self::$activationToken->setExpiredAt($expired);
 
         $this->assertTrue(self::$activationToken->isExpired());
@@ -145,7 +146,7 @@ class ActivationTokenTest extends TestCase
         $oldCreated = self::$activationToken->getCreatedAt();
 
         // Simuler une expiration
-        self::$activationToken->setExpiredAt(new \DateTimeImmutable('-2 days'));
+        self::$activationToken->setExpiredAt(new DateTimeImmutable('-2 days'));
         $this->assertTrue(self::$activationToken->isExpired());
 
         // Régénérer le token
@@ -167,9 +168,6 @@ class ActivationTokenTest extends TestCase
      */
     public function test_token_regeneration_preserves_previous_hash(): void
     {
-        
-        $this->markTestSkipped('Test temporairement désactivé.');
-
         $oldHashed = self::$activationToken->getHashedToken();
         self::$activationToken->regenerateToken();
 
@@ -184,9 +182,6 @@ class ActivationTokenTest extends TestCase
      */
     public function test_bidirectional_relationship_with_user(): void
     {
-
-        $this->markTestSkipped('Test temporairement désactivé.');
-
         self::$activationToken->setAccount(self::$user);
         $this->assertInstanceOf(User::class, self::$activationToken->getAccount());
         $this->assertSame(self::$user, self::$activationToken->getAccount());

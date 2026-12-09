@@ -7,11 +7,6 @@ use Symfony\Component\Mime\Email;
 
 class MailerService{
 
-    /**
-     * constructor
-     * @var MailerInterface
-     */
-    private MailerInterface $mailer;
     private string $activationAccountUrl;
 
     /**
@@ -19,8 +14,7 @@ class MailerService{
      * @param MailerInterface $mailer The mailer service for sending emails.
      * @param string $activationAccountUrl The base URL for account activation links.
      */
-    public function __construct(MailerInterface $mailer, string $activationAccountUrl){
-        $this->mailer = $mailer;
+    public function __construct(private MailerInterface $mailer, string $activationAccountUrl){
         $this->activationAccountUrl = rtrim($activationAccountUrl, '/'); // pour éviter les doubles slashes
     }
 
@@ -30,11 +24,12 @@ class MailerService{
      * @param string $token The activation token to be included in the email.
      * @param string $userName The name of the user to personalize the email.
      * @param bool $isResend Indicates if this is a resend of the confirmation email.
+     * @return void
      */
-    public function sendConfirmationEmail(string $email, string $token, string $userName,bool $isResend = false)
+    public function sendConfirmationEmail(string $email, string $token, string $userName,bool $isResend = false) : void
     {
+        // Construction de l'URL de confirmation avec le token d'activation
         $confirmationUrl = $this->activationAccountUrl . "/activate_account/".urlencode($token);
-        $resendUrl = $this->activationAccountUrl . "/resend_activation_account/".urlencode($email);
 
         if ($isResend) {
         $subject = 'Renvoi du lien de confirmation de votre compte';

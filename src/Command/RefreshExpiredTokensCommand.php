@@ -14,16 +14,13 @@ use App\Interfaces\ExpiredTokenRefreshInterface;
 )]
 class RefreshExpiredTokensCommand extends Command
 {
-    private ExpiredTokenRefreshInterface $expiredTokenRefresh;
-
     /**
      * Constructor for RefreshExpiredTokensCommand.
      * @param ExpiredTokenRefreshInterface $expiredTokenRefresh The service responsible for activation refresh token management.
      */
-    public function __construct(ExpiredTokenRefreshInterface $expiredTokenRefresh)
+    public function __construct(private ExpiredTokenRefreshInterface $expiredTokenRefresh,)
     {
         parent::__construct();
-        $this->expiredTokenRefresh = $expiredTokenRefresh;
     }
 
     /**
@@ -44,6 +41,7 @@ class RefreshExpiredTokensCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         try {
+            $input; // Utiliser la variable $input si nécessaires
             // Lancer le traitement de renouvellement des tokens.
             $this->expiredTokenRefresh->refreshExpiredTokens();
 

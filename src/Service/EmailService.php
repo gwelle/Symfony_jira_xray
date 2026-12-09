@@ -14,21 +14,11 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 class EmailService implements EmailSenderInterface{
 
     /**
-     * constructor
-     * @var MailerInterface
-     */
-    private MailerInterface $mailer;
-    private LoggerInterface $logger;
-
-    /**
      * EmailService constructor.
      * @param MailerInterface $mailer The mailer service for sending emails.
      * @param LoggerInterface $logger The logger service for logging errors.
      */
-    public function __construct(MailerInterface $mailer, LoggerInterface $logger){
-        $this->mailer = $mailer;
-        $this->logger = $logger;
-    }
+    public function __construct(private MailerInterface $mailer, private LoggerInterface $logger){}
 
     /**
      * Sends an email using the specified strategy.

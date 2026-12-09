@@ -4,6 +4,7 @@ namespace App\Entity;
 
 use App\Repository\LastActivationTokenRepository;
 use Doctrine\ORM\Mapping as ORM;
+use DateTimeImmutable;
 
 #[ORM\Entity(repositoryClass: LastActivationTokenRepository::class)]
 class LastActivationToken
@@ -21,10 +22,10 @@ class LastActivationToken
     private ?string $hashedToken = null;
 
     #[ORM\Column]
-    private ?\DateTimeImmutable $createdAt = null;
+    private ?DateTimeImmutable $createdAt = null;
 
     #[ORM\Column(nullable: true)]
-    private ?\DateTimeImmutable $expiredAt = null;
+    private ?DateTimeImmutable $expiredAt = null;
 
     public function getId(): ?int
     {
@@ -55,24 +56,24 @@ class LastActivationToken
         return $this;
     }
 
-    public function getCreatedAt(): ?\DateTimeImmutable
+    public function getCreatedAt(): ?DateTimeImmutable
     {
         return $this->createdAt;
     }
 
-    public function setCreatedAt(\DateTimeImmutable $createdAt): static
+    public function setCreatedAt(DateTimeImmutable $createdAt): static
     {
         $this->createdAt = $createdAt;
 
         return $this;
     }
 
-    public function getExpiredAt(): ?\DateTimeImmutable
+    public function getExpiredAt(): ?DateTimeImmutable
     {
         return $this->expiredAt;
     }
 
-    public function setExpiredAt(?\DateTimeImmutable $expiredAt): static
+    public function setExpiredAt(?DateTimeImmutable $expiredAt): static
     {
         $this->expiredAt = $expiredAt;
 

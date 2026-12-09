@@ -15,13 +15,13 @@ use InvalidArgumentException;
 /** 
  * UserEmailProcessor is responsible for sending a confirmation email to the user after creation.
  * It retrieves the activation token and dispatches a message to send the email.
- * @implements ProcessorInterface<User, User>
+ * @implements ProcessorInterface<mixed, mixed>
  */
 final class UserEmailProcessor implements ProcessorInterface
 {
     /**
      * Constructor for UserEmailProcessor.
-     * @param ProcessorInterface<User, User> $previousProcessor The previous processor in the chain.
+     * @param ProcessorInterface<mixed, mixed> $previousProcessor The previous processor in the chain.
      * @param MessageBusInterface $bus The message bus for dispatching messages.
      * @param EntityManagerInterface $entityManager The entity manager for database operations.
      * @param LoggerInterface $logger The logger service for logging errors.
@@ -56,7 +56,7 @@ final class UserEmailProcessor implements ProcessorInterface
 
         if ($activationToken instanceof ActivationToken) {
             $activationToken->setAccount($user);
-            $tokenPlain = $activationToken?->getPlainToken();
+            $tokenPlain = $activationToken->getPlainToken();
         }
         
         if (!$user->getEmail() || !$tokenPlain) {

@@ -15,13 +15,13 @@ use InvalidArgumentException;
 /** 
  * UserCreationProcessor is responsible for processing user creation requests.
  * It hashes the user's password and generates an activation token before persisting the user.
- * @implements ProcessorInterface<User, User> $processor The next processor in the chain.
+ * @implements ProcessorInterface<mixed, mixed> $processor The next processor in the chain.
  */
 class UserCreationProcessor implements ProcessorInterface
 {
     /**
      * Constructor for UserStateProcessor.
-     * @param ProcessorInterface $processor The next processor in the chain.
+     * @param ProcessorInterface<mixed, mixed> $processor The next processor in the chain.
      * @param UserPasswordHasherInterface $passwordHasher The password hasher service.
      * @param PasswordUpgraderInterface $passwordUpgrader The password upgrader service.
      * @param GenerateTokenInterface $tokenGenerator The token generation service.

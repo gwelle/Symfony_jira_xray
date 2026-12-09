@@ -7,6 +7,10 @@ use App\State\UserCreationProcessor;
 use App\State\UserEmailProcessor;
 use App\Entity\User;
 use App\Entity\ActivationToken;
+use stdClass;
+use ReflectionProperty;
+use InvalidArgumentException;
+use Exception;
 
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Security\Core\User\PasswordUpgraderInterface;
@@ -102,14 +106,14 @@ class ProcessorTest extends TestCase
     public function userProcessorResult(mixed $data, mixed $instance): mixed
     {
         if (is_a($instance, UserCreationProcessor::class, true)) {
-            $userCreationProcessor = new UserCreationProcessor(
+            $userCreateProcessor = new UserCreationProcessor(
                 $this->processor,
                 $this->userPasswordHasher,
                 $this->passwordUpgrader,
                 $this->tokenGenerator,
                 $this->logger
             );
-            return $userCreationProcessor->process($data, $this->operation);
+            return $userCreateProcessor->process($data, $this->operation);
         }
         else if (is_a($instance, UserEmailProcessor::class, true)) {
             $userEmailProcessor = new UserEmailProcessor(
@@ -177,7 +181,7 @@ class ProcessorTest extends TestCase
 
     private function setUserId(int $id): void
     {
-        $reflection = new \ReflectionProperty(User::class, 'id');
+        $reflection = new ReflectionProperty(User::class, 'id');
         $reflection->setValue($this->user, $id);
     }
 
@@ -219,11 +223,11 @@ class ProcessorTest extends TestCase
 
         $this->expectsProcessorNeverCalled();
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         
         $this->expectExceptionMessage('Le Processor a reçu une donnée non conforme : User attendu.');
 
-        $result = $this->userProcessorResult(new \stdClass(), UserCreationProcessor::class);
+        $result = $this->userProcessorResult(new stdClass(), UserCreationProcessor::class);
 
         $this->assertNull($result);
     }
@@ -253,7 +257,7 @@ class ProcessorTest extends TestCase
     {
         $this->tokenGenerator
             ->method('generateToken')
-            ->willThrowException(new \Exception('Error generating token'));
+            ->willThrowException(new Exception('Error generating token'));
 
         $this->expectsProcessorNeverCalled();
 
@@ -261,7 +265,7 @@ class ProcessorTest extends TestCase
 
         $this->clearPlainToken();
 
-        $this->expectException(\Exception::class);
+        $this->expectException(Exception::class);
 
         $this->expectExceptionMessage('Error generating token');
 
@@ -315,17 +319,17 @@ class ProcessorTest extends TestCase
 
         $this->bus->expects($this->once())
         ->method('dispatch')
-        ->willThrowException(new \Exception('Erreur lors de l\'envoi du mail de confirmation'));
+        ->willThrowException(new Exception('Erreur lors de l\'envoi du mail de confirmation'));
 
         $this->expectsLogger("error","Erreur lors de l'envoi du mail de confirmation");
 
         $this->addTokenToUser();
 
-        $this->expectException(\Exception::class);
+        $this->expectException(Exception::class);
 
         $this->expectExceptionMessage('Erreur lors de l\'envoi du mail de confirmation');
 
-        $result = $this->userProcessorResult($this->user, UserEmailProcessor::class);
+        $this->userProcessorResult($this->user, UserEmailProcessor::class);
     }
 
     /**

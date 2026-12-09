@@ -2,9 +2,9 @@
 
 namespace App\Service;
 
-
 use App\Entity\User;
-use App\Entity\ActivationToken;
+
+use DateTimeImmutable;
 
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -22,34 +22,21 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 class AccountActivationService implements AccountActivationInterface
 {
-    private EntityManagerInterface $entityManager;
-    private RateLimiterFactory $tokenExpiredLimiter;
-    private RateLimiterInterface $rateLimiterServivce;
-    private ActivationTokenProviderInterface $activationTokenProvider;
-    private LastActivationTokenProviderInterface $lastActivationTokenProvider;
-
     /**
      * Constructor for ActivationService.
      * @param EntityManagerInterface $entityManager The entity manager for database operations.
      * @param RateLimiterFactory $tokenExpiredLimiter The rate limiter for expired token requests.
-     * @param ActivationTokenProviderInterface $activationTokenProvider The activation token provider for token-related operations.
-     * @param LastActivationTokenProviderInterface $lastActivationTokenProvider The last activation token provider
+     * @param ActivationTokenProviderInterface $tokenProvider The activation token provider for token-related operations.
+     * @param LastActivationTokenProviderInterface $lastTokenProvider The last activation token provider
      */
     public function __construct(
-        EntityManagerInterface $entityManager,
+        private EntityManagerInterface $entityManager,
         #[Autowire(service: 'limiter.token_expired_limiter')]
-        RateLimiterFactory $tokenExpiredLimiter, 
-        RateLimiterInterface $rateLimiterService,
-        ActivationTokenProviderInterface $activationTokenProvider,
-        LastActivationTokenProviderInterface $lastActivationTokenProvider,
-        ) 
-    {
-        $this->entityManager = $entityManager;
-        $this->tokenExpiredLimiter = $tokenExpiredLimiter;
-        $this->activationTokenProvider = $activationTokenProvider;
-        $this->lastActivationTokenProvider = $lastActivationTokenProvider;
-        $this->rateLimiterServivce = $rateLimiterService;
-    }
+        private RateLimiterFactory $tokenExpiredLimiter, 
+        private RateLimiterInterface $rateLimiterService,
+        private ActivationTokenProviderInterface $tokenProvider,
+        private LastActivationTokenProviderInterface $lastTokenProvider,
+        ) {}
 
     /**
      * Activates a user account based on the provided token.
@@ -62,11 +49,11 @@ class AccountActivationService implements AccountActivationInterface
         $hashedToken = trim($hashedToken);
 
         // 1. Chercher le token **tel quel** dans la DB
-        $activationToken = $this->activationTokenProvider->findByToken($hashedToken);
+        $activationToken = $this->tokenProvider->findByToken($hashedToken);
         //dump('Activation Token from DB:', $activationToken);
         if (!$activationToken) {
             // 2. Token inexistant → check LastActivationToken (optionnel)
-            $lastToken = $this->lastActivationTokenProvider
+            $lastToken = $this->lastTokenProvider
                 ->findLastArchivedToken($hashedToken);
 
             if ($lastToken && $lastToken->getAccount()->isActivated()) {
@@ -88,7 +75,7 @@ class AccountActivationService implements AccountActivationInterface
         // 5.  Vérifier si le token est expiré
         if ($activationToken->isExpired()) {
 
-            $rateLimit = $this->rateLimiterServivce
+            $rateLimit = $this->rateLimiterService
                 ->check($this->tokenExpiredLimiter,$user->getEmail());
     
             if ($rateLimit->blocked) {
@@ -105,11 +92,11 @@ class AccountActivationService implements AccountActivationInterface
         $this->markUserAsActivated($user);
 
         // 7. On met une date d'expiration et on sauvegarge le token courant
-        $activationToken->setExpiredAt(new \DateTimeImmutable());
-        $this->lastActivationTokenProvider->saveLastToken($activationToken);
+        $activationToken->setExpiredAt(new DateTimeImmutable());
+        $this->lastTokenProvider->saveLastToken($activationToken);
 
        // 8. Supprimer tous les tokens actifs restants
-       $this->activationTokenProvider->deleteTokensForUser($user);
+       $this->tokenProvider->deleteTokensForUser($user);
         
        // 9. Enregistrer les changements en base
         $this->entityManager->flush();

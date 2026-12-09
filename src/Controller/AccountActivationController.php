@@ -7,6 +7,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Routing\Attribute\Route;
 use App\Entity\User;
 use App\Entity\ActivationToken;
+use Throwable;
 use App\Interfaces\AccountActivationInterface;
 use App\Interfaces\GenerateTokenInterface;
 use App\Interfaces\RegenerateTokenInterface;
@@ -23,28 +24,23 @@ use Symfony\Component\Messenger\MessageBusInterface;
 
 final class AccountActivationController extends AbstractController
 {
-
-    private string $frontendLoginUrl;
-
     /**
      * Constructor.
      * @param AccountActivationInterface $accountActivation
      * @param GenerateTokenInterface $tokenGenerator
-     * @param RegenerateTokenInterface $regenerateTokenGenerator
-     * @param ExpiredTokenRefreshInterface $expiredTokenRefreshGenerator
+     * @param RegenerateTokenInterface $tokenRegenerator
+     * @param ExpiredTokenRefreshInterface $expiredTokenRefresher
      * @param EntityManagerInterface $entityManager
      * @param MessageBusInterface $bus
      */
     public function __construct(
         private AccountActivationInterface $accountActivation,
         private GenerateTokenInterface $tokenGenerator,
-        private RegenerateTokenInterface $regenerateTokenGenerator,
-        private ExpiredTokenRefreshInterface $expiredTokenRefreshGenerator,
+        private RegenerateTokenInterface $tokenRegenerator,
+        private ExpiredTokenRefreshInterface $expiredTokenRefresher,
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus
-    ) {
-        $this->frontendLoginUrl = $_ENV['URL_LOGIN_FRONT'].'/login';
-    }
+    ) {}
 
     /**
      * Activates a user account based on the provided token.
@@ -87,7 +83,7 @@ final class AccountActivationController extends AbstractController
                 }
             }
             
-        catch (\Throwable $e) {
+        catch (Throwable $e) {
             return new RedirectFrontendResponse(['activation' => 'error']);
         }
     }
@@ -136,7 +132,7 @@ final class AccountActivationController extends AbstractController
         }
        
         // Générer un nouveau token en remplaçant l'ancien
-        $plainToken = $this->regenerateTokenGenerator->regenerateToken($activationToken);
+        $plainToken = $this->tokenRegenerator->regenerateToken($activationToken);
 
         // Enregistrer en base de données le nouveau token et l'archivage de l'ancien
         // avant de déclencher l'envoi de l'e-mail.
@@ -160,7 +156,7 @@ final class AccountActivationController extends AbstractController
     public function refreshActivationToken(): JsonResponse
     {
         // Appelle la méthode pour rafraîchir les tokens expirés
-        $this->expiredTokenRefreshGenerator->refreshExpiredTokens();
+        $this->expiredTokenRefresher->refreshExpiredTokens();
 
         return new JsonResponse([
             'status' => 'success',

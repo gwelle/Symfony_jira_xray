@@ -5,6 +5,8 @@ namespace App\Service;
 use App\Entity\User;
 use App\Entity\ActivationToken;
 use App\Interfaces\GenerateTokenInterface;
+use Exception;
+use DateTimeImmutable;
 
 class GenerateTokenService implements GenerateTokenInterface
 {
@@ -13,7 +15,7 @@ class GenerateTokenService implements GenerateTokenInterface
      *
      * @param User $user The user for whom the activation token is to be generated.
      * @return string The generated plain activation token.
-     * @throws \Exception If there is an error during token generation.
+     * @throws Exception If there is an error during token generation.
      */
     public function generateToken(User $user): string 
     {
@@ -26,14 +28,14 @@ class GenerateTokenService implements GenerateTokenInterface
             // store the plain token in the entity for email sending into UserEmailProcessor
             $activationToken->setPlainToken($plainToken);
             $activationToken->setHashedToken(hash('sha256', $plainToken));
-            $activationToken->setCreatedAt(new \DateTimeImmutable());
+            $activationToken->setCreatedAt(new DateTimeImmutable());
             $activationToken->setExpiredAt(null);
             $user->addActivationToken($activationToken);
 
             return $activationToken->getHashedToken();
         } 
-        catch (\Exception $e) {
-            throw new \Exception('Error generating token: ' . $e->getMessage());
+        catch (Exception $e) {
+            throw new Exception('Error generating token: ' . $e->getMessage());
         }
     }
 }

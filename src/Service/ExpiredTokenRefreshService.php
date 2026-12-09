@@ -6,21 +6,21 @@ use App\Interfaces\ExpiredActivationTokenInterface;
 use App\Interfaces\ExpiredTokenRefreshInterface;
 use App\Interfaces\RegenerateTokenInterface;
 use Doctrine\ORM\EntityManagerInterface;
-use App\Entity\ActivationToken;
 use Psr\Log\LoggerInterface;
+use Throwable;
 
 class ExpiredTokenRefreshService implements ExpiredTokenRefreshInterface
 {
 
     /**
      * Constructor for RefreshTokenService.
-     * @param RegenerateTokenInterface $regenerateTokenGenerator The service to regenerate tokens.
-     * @param ExpiredActivationTokenInterface $expiredActivationToken The repository to find expired activation tokens.
+     * @param RegenerateTokenInterface $tokenRegenerator The service to regenerate tokens.
+     * @param ExpiredActivationTokenInterface $expiredToken The repository to find expired activation tokens.
      * @param EntityManagerInterface $entityManager The entity manager for database operations.
      */
     public function __construct(
-        private RegenerateTokenInterface $regenerateTokenGenerator,
-        private ExpiredActivationTokenInterface $expiredActivationToken,
+        private RegenerateTokenInterface $tokenRegenerator,
+        private ExpiredActivationTokenInterface $expiredToken,
         private EntityManagerInterface $entityManager,
         private LoggerInterface $logger,
     ) {}
@@ -33,7 +33,7 @@ class ExpiredTokenRefreshService implements ExpiredTokenRefreshInterface
     public function refreshExpiredTokens(int $limit = 50): void{
         
         do{
-            $tokens = $this->expiredActivationToken->findExpiredTokens($limit);
+            $tokens = $this->expiredToken->findExpiredTokens($limit);
 
             // Pour chaque token, vérifier si l'utilisateur est activé
             // Si non, régénérer le token dans le même enregistrement
@@ -50,9 +50,9 @@ class ExpiredTokenRefreshService implements ExpiredTokenRefreshInterface
                      */
                     try {
                         // Générer un nouveau token
-                        $this->regenerateTokenGenerator->regenerateToken(oldActivationToken: $token);
+                        $this->tokenRegenerator->regenerateToken(oldActivationToken: $token);
                     }
-                    catch (\Throwable $e) {
+                    catch (Throwable $e) {
 
                         /*
                          * On enregistre l'erreur dans les logs pour pouvoir

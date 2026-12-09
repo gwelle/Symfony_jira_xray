@@ -1,10 +1,10 @@
-<?php
+<?php 
 
 namespace App\Repository;
 
 use App\Entity\LastActivationToken;
 use App\Entity\ActivationToken;
-use App\Entity\User;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use App\Interfaces\LastActivationTokenProviderInterface;
@@ -36,7 +36,7 @@ class LastActivationTokenRepository extends ServiceEntityRepository implements L
         $archived->setAccount($oldActivationToken->getAccount());
         $archived->setHashedToken($oldActivationToken->getHashedToken());
         $archived->setCreatedAt($oldActivationToken->getCreatedAt());
-        $archived->setExpiredAt($oldActivationToken->getExpiredAt() ?? new \DateTimeImmutable());
+        $archived->setExpiredAt($oldActivationToken->getExpiredAt() ?? new DateTimeImmutable());
 
         $this->getEntityManager()->persist($archived);
     }

@@ -6,6 +6,7 @@ use App\Entity\ActivationToken;
 use App\Interfaces\RegenerateTokenInterface;
 use App\Interfaces\LastActivationTokenProviderInterface;
 use Doctrine\ORM\EntityManagerInterface;
+use DateTimeImmutable;
 
 class RegenerateTokenService implements RegenerateTokenInterface
 {
@@ -14,7 +15,7 @@ class RegenerateTokenService implements RegenerateTokenInterface
      * @param EntityManagerInterface $entityManager The entity manager for database operations.
      */
     public function __construct(private EntityManagerInterface $entityManager,
-    private LastActivationTokenProviderInterface $lastActivationTokenProvider) {}
+    private LastActivationTokenProviderInterface $lastTokenProvider) {}
 
     /**
      * Regenerates an activation token based on an old activation token.
@@ -34,16 +35,16 @@ class RegenerateTokenService implements RegenerateTokenInterface
          * mais au moins l'ancien token possède une date d'expiration. Voilà on place maintenant 
          * l'instruction ci-dessous après
          */
-        $oldActivationToken->setExpiredAt(new \DateTimeImmutable());
+        $oldActivationToken->setExpiredAt(new DateTimeImmutable());
 
-        $this->lastActivationTokenProvider->saveLastToken($oldActivationToken);
+        $this->lastTokenProvider->saveLastToken($oldActivationToken);
 
         $user->removeActivationToken($oldActivationToken);
 
         $newToken = new ActivationToken();
         $newToken->setAccount($user);
         $newToken->setHashedToken($newHashedToken);
-        $newToken->setCreatedAt(new \DateTimeImmutable());
+        $newToken->setCreatedAt(new DateTimeImmutable());
         $newToken->setExpiredAt(null);
         $user->addActivationToken($newToken);
 

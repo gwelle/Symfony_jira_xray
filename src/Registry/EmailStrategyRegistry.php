@@ -4,6 +4,7 @@ namespace App\Registry;
 
 use App\Interfaces\EmailStrategyInterface;
 use Symfony\Component\DependencyInjection\Attribute\TaggedIterator;
+use InvalidArgumentException;
 
 class EmailStrategyRegistry
 {
@@ -32,7 +33,7 @@ class EmailStrategyRegistry
     public function get(string $name): EmailStrategyInterface
     {
         if (!isset($this->strategies[$name])) {
-            throw new \InvalidArgumentException("Stratégie inconnue : $name");
+            throw new InvalidArgumentException("Stratégie inconnue : $name");
         }
         return $this->strategies[$name];
     }

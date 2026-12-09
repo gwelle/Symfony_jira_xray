@@ -15,13 +15,13 @@ if (!apiUrl || !tokenInvalid || !tokenExpired || !fakeUserEmail || !frontEndUrl)
 let activationToken = "";
 let activationLink = "";
 let response;
+let redirectUrl = "";
 
 describe('Activate User Account', () => {
   it('should create user, retrieve token, and activate successfully', async () => {
 
     // === Création d’un utilisateur ===
     const { response: createResponse, payload: payload } = await createUser(apiUrl);
-    const userData = await createResponse.json();
     expect(createResponse.status).toBe(201);
 
     // Attendre un court instant pour que l'email soit disponible dans MailHog
@@ -36,10 +36,9 @@ describe('Activate User Account', () => {
     expect(response.status).toBe(302);
 
     // === Vérification de la redirection après activation ===
-    const redirectUrl = response.headers.get('location');
+    redirectUrl = response.headers.get('location');
     expect(redirectUrl).toBeDefined();
     expect(redirectUrl).toContain(`${frontEndUrl}/login?activation=success`);
-    console.log(`Redirect URL: ${redirectUrl}`);
 
   });
 
@@ -49,10 +48,9 @@ describe('Activate User Account', () => {
     expect(response.status).toBe(302);
 
     // === Vérification de la redirection après activation ===
-    const redirectUrl = response.headers.get('location');
+    redirectUrl = response.headers.get('location');
     expect(redirectUrl).toBeDefined();
     expect(redirectUrl).toContain(`${frontEndUrl}/login?activation=already_activated`);
-    console.log(`Redirect URL: ${redirectUrl}`);
 
   });
 
@@ -62,10 +60,9 @@ describe('Activate User Account', () => {
     expect(response.status).toBe(302);
 
     // === Vérification de la redirection après activation ===
-    const redirectUrl = response.headers.get('location');
+    redirectUrl = response.headers.get('location');
     expect(redirectUrl).toBeDefined();
     expect(redirectUrl).toContain(`${frontEndUrl}/login?activation=invalid`);
-    console.log(`Redirect URL: ${redirectUrl}`);
   });
 
   

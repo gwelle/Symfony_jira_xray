@@ -10,6 +10,8 @@ use App\Entity\User;
 use \PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Doctrine\Common\Collections\Collection;
+use InvalidArgumentException;
+use DateTimeImmutable;
 
 class UserTest extends TestCase
 {
@@ -81,11 +83,10 @@ class UserTest extends TestCase
     {
         if ($isValid) {
             $this->assertCount(0, $violations, "Expected no violations for {$propertyName}");
-        } 
-        else {
-            $this->assertGreaterThan(0, count($violations), "Expected at least one violation for {$propertyName}");
-        }
-    } 
+            return;
+        }     
+        $this->assertGreaterThan(0, count($violations), "Expected at least one violation for {$propertyName}");
+    }
 
     /**
      * Summary of assertPasswordsScenario
@@ -112,15 +113,15 @@ class UserTest extends TestCase
     public function test_validator_property(string $property, bool $valid): void
     {
         $confirmationPassword = $this->password;
-        $fakeConfirmationPassword = $this->fakePassword;
+        $fakeConfirmPassword = $this->fakePassword;
 
         $value = match ($property) {
             'email' => $valid ? $this->faker->safeEmail() : $this->faker->email() . $this->faker->randomNumber(),
             'firstName' => $valid ? $this->faker->firstName() : $this->faker->firstName() . $this->faker->randomNumber(),
             'lastName' => $valid ? $this->faker->lastName() : $this->faker->lastName() . $this->faker->randomNumber(),
             'plainPassword' => $valid ? $this->password : $this->fakePassword,
-            'confirmationPassword' => $valid ? $confirmationPassword : $fakeConfirmationPassword,
-            default => throw new \InvalidArgumentException("Unknown property $property")
+            'confirmationPassword' => $valid ? $confirmationPassword : $fakeConfirmPassword,
+            default => throw new InvalidArgumentException("Unknown property $property")
         };
 
         $setter = 'set' . ucfirst($property);
@@ -155,7 +156,7 @@ class UserTest extends TestCase
         // ✅ La création automatique de createdAt via onPrePersist().
         $this->assertNull($this->user->getCreatedAt());
         $this->user->onPrePersist();
-        $this->assertInstanceOf(\DateTimeImmutable::class, $this->user->getCreatedAt());
+        $this->assertInstanceOf(DateTimeImmutable::class, $this->user->getCreatedAt());
         $this->assertNotNull($this->user->getCreatedAt());
     }
 

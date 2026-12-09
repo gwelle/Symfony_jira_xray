@@ -3,7 +3,6 @@
 namespace App\Interfaces;
 
 use App\Strategy\EmailData;
-use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\Mime\Email;
 
 interface EmailStrategyInterface

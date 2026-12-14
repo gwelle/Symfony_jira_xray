@@ -48,57 +48,85 @@ class AccountActivationService implements AccountActivationInterface
         // Trim any whitespace from the token
         $hashedToken = trim($hashedToken);
 
-        // 1. Chercher le token **tel quel** dans la DB
+        // 1. Rechercher le token correspondant dans les tokens actifs
         $activationToken = $this->tokenProvider->findByToken($hashedToken);
-        //dump('Activation Token from DB:', $activationToken);
-        if (!$activationToken) {
-            // 2. Token inexistant → check LastActivationToken (optionnel)
-            $lastToken = $this->lastTokenProvider
-                ->findLastArchivedToken($hashedToken);
 
-            if ($lastToken && $lastToken->getAccount()->isActivated()) {
-                    return new ActivationResult(ActivationStatus::ALREADY_ACTIVATED);
+        if (!$activationToken) {
+
+            // 2. Token inexistant → Rechercher le token dans les archives
+            $lastToken = $this->lastTokenProvider->findArchivedByToken($hashedToken);
+
+            // 3. Token inconnu dans les deux tables
+            if (!$lastToken) {
+                return new ActivationResult(ActivationStatus::INVALID);
             }
 
-            // Ni token actif, ni archive -> invalid
-            return new ActivationResult(ActivationStatus::INVALID);
+            // 4. Récupération de l'utilisateur lié
+            $user = $lastToken->getAccount();
+
+            // 5. Vérifier si l'utilisateur est déjà activé
+            if ($user->isActivated()) {
+                return new ActivationResult(ActivationStatus::ALREADY_ACTIVATED);
+            }
+            
+            // Rechercher le token actuellement actif de cet utilisateur
+            $activeToken = $this->tokenProvider->findActiveForUser($user);
+
+            if ($activeToken !== null) {
+
+                // Vérifier si le token actif est expiré
+                if ($activeToken->isExpired()) {
+                    $rateLimit = $this->rateLimiterService
+                        ->check($this->tokenExpiredLimiter, $user->getEmail());
+
+                    if ($rateLimit->blocked) {
+                        return new ActivationResult(ActivationStatus::BLOCKED, $rateLimit->retryAfter);
+                    }
+                    return new ActivationResult(ActivationStatus::EXPIRED, $activeToken);
+                }
+                // Cas 2 : le token B est encore valide pas de besoin de régénéré un nouveau token
+                return new ActivationResult(ActivationStatus::REPLACED);
+            }
+
+            // Cas 3 : aucun token actif retrouvé
+            // MISSING_ACTIVE_TOKEN : traitement à définir
         }
 
-        // 3. Récupération de l'utilisateur lié
-        $user = $activationToken->getAccount();
+        // 4. Get user from the active activation token
+        $account = $activationToken->getAccount();
 
-        // 4. Cas déjà activé → éviter double activation
-        if ($user->isActivated()) {
+        // 6. Cas déjà activé → éviter double activation
+        if ($account->isActivated()) {
             return new ActivationResult(ActivationStatus::ALREADY_ACTIVATED);
         }
 
-        // 5.  Vérifier si le token est expiré
+        // 8. Vérifier si le token est expiré
         if ($activationToken->isExpired()) {
 
             $rateLimit = $this->rateLimiterService
-                ->check($this->tokenExpiredLimiter,$user->getEmail());
+                ->check($this->tokenExpiredLimiter,$account->getEmail());
     
             if ($rateLimit->blocked) {
-                return new ActivationResult(
-                    ActivationStatus::BLOCKED,
-                    $rateLimit->retryAfter
-                );
+                return new ActivationResult(ActivationStatus::BLOCKED,$rateLimit->retryAfter);
             }
 
-            return new ActivationResult(ActivationStatus::EXPIRED, $activationToken);
+            return new ActivationResult(ActivationStatus::EXPIRED, $activationToken); 
         }
 
-        // 6. Activer le compte utilisateur
-        $this->markUserAsActivated($user);
+        // 9. Activer le compte utilisateur
+        $this->markUserAsActivated($account);
 
-        // 7. On met une date d'expiration et on sauvegarge le token courant
+        // 10. On met une date d'expiration et on archive le token en base de données
+        // Au second clic sur le lien d'activation, on passse à l'état compte déjà activé
         $activationToken->setExpiredAt(new DateTimeImmutable());
         $this->lastTokenProvider->saveLastToken($activationToken);
 
-       // 8. Supprimer tous les tokens actifs restants
-       $this->tokenProvider->deleteTokensForUser($user);
+       // 11. Supprimer tous les tokens actifs restants
+       foreach ($account->getActivationTokens()->toArray() as $token) {
+            $account->removeActivationToken($token);
+        }
         
-       // 9. Enregistrer les changements en base
+       // 12. Enregistrer les changements en base
         $this->entityManager->flush();
 
         return new ActivationResult(ActivationStatus::ACTIVATED);

@@ -32,7 +32,7 @@ class GenerateTokenService implements GenerateTokenInterface
             $activationToken->setExpiredAt(null);
             $user->addActivationToken($activationToken);
 
-            return $activationToken->getHashedToken();
+            return $activationToken->getPlainToken();
         } 
         catch (Exception $e) {
             throw new Exception('Error generating token: ' . $e->getMessage());

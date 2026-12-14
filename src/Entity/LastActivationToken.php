@@ -16,7 +16,7 @@ class LastActivationToken
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
-    private ?User $Account = null;
+    private ?User $account = null;
 
     #[ORM\Column(length: 255)]
     private ?string $hashedToken = null;
@@ -34,12 +34,12 @@ class LastActivationToken
 
     public function getAccount(): ?User
     {
-        return $this->Account;
+        return $this->account;
     }
 
-    public function setAccount(?User $Account): static
+    public function setAccount(?User $account): static
     {
-        $this->Account = $Account;
+        $this->account = $account;
 
         return $this;
     }

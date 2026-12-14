@@ -30,8 +30,11 @@ class ActivationToken
     #[ORM\Column(length: 64)]
     private ?string $hashedToken = null;
 
-    ##[ORM\Column(length: 255, nullable: true)]
+    //#[ORM\Column(length: 255, nullable: true)]
     private ?string $previousHashedToken = null;
+
+    public const TTL = '+5 minutes';
+
 
     public function getId(): ?int
     {
@@ -92,7 +95,15 @@ class ActivationToken
 
     public function isExpired(): bool
     {
-        return $this->expiredAt !== null && $this->expiredAt < new DateTimeImmutable();
+        $now = new DateTimeImmutable();
+
+        // Vérifier si le token est expiré par rapport à la date actuelle
+        if($this->expiredAt !== null && $this->expiredAt < $now) {
+            return true;
+        }
+        
+        // Vérifier si le token a dépassé sa durée de vie par rapport à la date de création
+        return $this->createdAt !== null && $this->createdAt->modify(self::TTL) <= $now;
     }
 
     public function isValid(): bool

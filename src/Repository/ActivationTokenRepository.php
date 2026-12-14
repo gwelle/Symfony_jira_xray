@@ -44,31 +44,20 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
     }
 
     /**
-     * Finds recent valid activation tokens created within the specified interval.
-     * @param DateInterval|null $interval The time interval to look back from now. Defaults to 1 hour if null.
-     * @param int $limit The maximum number of tokens to retrieve.
-     * @return array<ActivationToken> An array of recent valid ActivationToken entities.
+     * Finds the most recent active activation token for a given user.
+     * @param User $user The user whose active token is to be retrieved.
+     * @return ActivationToken|null The active ActivationToken entity if found, null otherwise.
      */
-    public function findRecentValidToken(?DateInterval $interval = null, int $limit = 50): array
+    public function findActiveForUser(User $user): ?ActivationToken
     {
-        try{
-            $interval ??= new DateInterval('PT1H'); // défaut : 1 heure
-            $since = (new DateTimeImmutable())->sub($interval);
-
-            $qb = $this->createQueryBuilder('t')
-                ->join('t.account', 'u')      // join pour éviter N+1
-                ->addSelect( 'u')
-                ->andWhere('t.expiredAt IS NULL')
-                ->andWhere('t.createdAt >= :since')
-                ->setParameter('since', $since)
-                ->orderBy('t.createdAt', 'DESC')
-                ->setMaxResults($limit);
-
-            return $qb->getQuery()->getResult();
-        }
-        catch (Exception $e) {
-            throw new RuntimeException('Impossible de récupérer les tokens récents', 0, $e);
-        }
+        return $this->createQueryBuilder('t')
+            ->andWhere('t.account = :user')
+            ->andWhere('t.expiredAt IS NULL')
+            ->setParameter('user', $user)
+            ->orderBy('t.createdAt', 'DESC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
     }
 
     /**
@@ -86,19 +75,6 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
             ->getResult();
     }
 
-    /**
-     * Deletes all activation tokens associated with a given user.
-     * @param User $user The user whose tokens are to be deleted.
-     * @return void
-     */
-    public function deleteTokensForUser(User $user): void
-    {
-        $tokens = $this->findBy(['account' => $user]);
-
-        foreach ($tokens as $token) {
-            $this->getEntityManager()->remove($token);
-        }
-    }
 
     /**
      * Finds recent valid activation tokens created within the specified interval.
@@ -108,7 +84,7 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
     public function findExpiredTokens(int $limit = 50): array
     {
         try{
-            $expirationDate = new DateTimeImmutable('-24 hours');
+            $expirationDate = new DateTimeImmutable('-5 minutes');
 
             return $this->createQueryBuilder('t')
                 ->join('t.account', 'u')
@@ -117,7 +93,9 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
                 ->andWhere('t.createdAt <= :expirationDate')
                 ->andWhere('u.isActivated = false')
                 ->setParameter('expirationDate', $expirationDate)
-                ->orderBy('t.createdAt', 'ASC')
+                ->orderBy('t.createdAt', 'DESC')
+                // départager deux tokens ayant exactement la même date de création.
+                ->addOrderBy('t.id', 'DESC') 
                 ->setMaxResults($limit)
                 ->getQuery()
                 ->getResult();

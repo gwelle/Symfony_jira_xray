@@ -36,9 +36,7 @@ class RegenerateTokenService implements RegenerateTokenInterface
          * l'instruction ci-dessous après
          */
         $oldActivationToken->setExpiredAt(new DateTimeImmutable());
-
         $this->lastTokenProvider->saveLastToken($oldActivationToken);
-
         $user->removeActivationToken($oldActivationToken);
 
         $newToken = new ActivationToken();

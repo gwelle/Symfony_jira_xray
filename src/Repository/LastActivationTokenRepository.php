@@ -8,9 +8,12 @@ use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use App\Interfaces\LastActivationTokenProviderInterface;
+use App\Entity\User;
 
 /**
  * @extends ServiceEntityRepository<LastActivationToken>
+ *
+ * @method LastActivationToken|null findLastArchivedTokenForUser(User $user)
  */
 class LastActivationTokenRepository extends ServiceEntityRepository implements LastActivationTokenProviderInterface
 {
@@ -43,15 +46,17 @@ class LastActivationTokenRepository extends ServiceEntityRepository implements L
 
     /**
      * Finds the last archived activation token for the given user.
-     *
-     * @param string $hashedToken The hashed token to search for.
+     * @param User $user The user whose last activation token is to be found.
      * @return LastActivationToken|null The last archived activation token or null if none found.
      */
-    public function findLastArchivedToken(string $hashedToken): ?LastActivationToken
+    public function  findLastArchivedTokenForUser(User $user): ?LastActivationToken
     {
         return $this->createQueryBuilder('t')
-        ->andWhere('t.hashedToken = :token')
-        ->setParameter('token', $hashedToken)
+        ->andWhere('t.account = :user')
+        ->setParameter('user', $user)
+        ->orderBy('t.createdAt', 'DESC')
+        ->addOrderBy('t.id', 'DESC')
+        ->setMaxResults(1)
         ->getQuery()
         ->getOneOrNullResult();
     }

@@ -11,9 +11,7 @@ use Throwable;
 use App\Interfaces\AccountActivationInterface;
 use App\Interfaces\GenerateTokenInterface;
 use App\Interfaces\RegenerateTokenInterface;
-use App\Interfaces\ExpiredTokenRefreshInterface;
 use App\Message\EmailSender;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Response\ResendMailResponse;
 use App\Response\RedirectFrontEndResponse;
@@ -29,7 +27,6 @@ final class AccountActivationController extends AbstractController
      * @param AccountActivationInterface $accountActivation
      * @param GenerateTokenInterface $tokenGenerator
      * @param RegenerateTokenInterface $tokenRegenerator
-     * @param ExpiredTokenRefreshInterface $expiredTokenRefresher
      * @param EntityManagerInterface $entityManager
      * @param MessageBusInterface $bus
      */
@@ -37,7 +34,6 @@ final class AccountActivationController extends AbstractController
         private AccountActivationInterface $accountActivation,
         private GenerateTokenInterface $tokenGenerator,
         private RegenerateTokenInterface $tokenRegenerator,
-        private ExpiredTokenRefreshInterface $expiredTokenRefresher,
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus
     ) {}
@@ -65,8 +61,8 @@ final class AccountActivationController extends AbstractController
                     $tokenExpired = $results->data ?? null; // objet ActivationToken
                     $user = $tokenExpired->getAccount();
 
-                    // Génération nouveau token
-                    $newToken = $this->tokenGenerator->generateToken($user);
+                    // Régénération d'un nouveau token pour le token expiré
+                    $newToken = $this->tokenRegenerator->regenerateToken($tokenExpired);
 
                     // Renvoyer email de confirmation
                     $this->bus->dispatch(new EmailSender(
@@ -146,21 +142,5 @@ final class AccountActivationController extends AbstractController
         ));
 
         return new ResendMailResponse(['resend' => 'success'],200);
-    }
-
-    /**
-     * Refreshes expired activation tokens for users who haven't activated their accounts.
-     * @return JsonResponse A JSON response indicating the result of the token refresh operation.
-     */
-    #[Route('/api/users/refresh_tokens', name: 'refresh_tokens', methods: ['POST'])]
-    public function refreshActivationToken(): JsonResponse
-    {
-        // Appelle la méthode pour rafraîchir les tokens expirés
-        $this->expiredTokenRefresher->refreshExpiredTokens();
-
-        return new JsonResponse([
-            'status' => 'success',
-            'message' => 'Tokens regenerated after many token expirations',
-        ], 200);
     }
 }

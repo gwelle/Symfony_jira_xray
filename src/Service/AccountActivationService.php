@@ -54,7 +54,7 @@ class AccountActivationService implements AccountActivationInterface
         if (!$activationToken) {
 
             // 2. Token inexistant → Rechercher le token dans les archives
-            $lastToken = $this->lastTokenProvider->findArchivedByToken($hashedToken);
+            $lastToken = $this->lastTokenProvider->findLastArchivedTokenForUser($hashedToken);
 
             // 3. Token inconnu dans les deux tables
             if (!$lastToken) {

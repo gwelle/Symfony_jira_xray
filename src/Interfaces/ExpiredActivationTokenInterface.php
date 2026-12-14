@@ -2,7 +2,10 @@
 
 namespace App\Interfaces;
 
+use DateTimeImmutable;
+
 interface ExpiredActivationTokenInterface
 {
-    public function findExpiredTokens(int $limit = 50): array;
+    public function findExpiredTokens(int $limit = 50, ?DateTimeImmutable $cursorCreatedAt = null,
+    ?int $cursorId = null): array;
 }

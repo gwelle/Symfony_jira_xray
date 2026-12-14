@@ -79,20 +79,47 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
     /**
      * Finds recent valid activation tokens created within the specified interval.
      * @param int $limit The maximum number of tokens to retrieve.
+     * @param DateTimeImmutable|null $cursorCreatedAt The creation date cursor for pagination.
+     * @param int|null $cursorId The ID cursor for pagination.
      * @return array<ActivationToken> An array of ActivationToken entities.
      */
-    public function findExpiredTokens(int $limit = 50): array
+    public function findExpiredTokens(int $limit = 50, ?DateTimeImmutable $cursorCreatedAt = null,
+        ?int $cursorId = null): array
     {
         try{
             $expirationDate = new DateTimeImmutable('-5 minutes');
 
-            return $this->createQueryBuilder('t')
+            $queryBuilder = $this->createQueryBuilder('t')
                 ->join('t.account', 'u')
                 ->addSelect('u')
                 ->andWhere('t.expiredAt IS NULL')
                 ->andWhere('t.createdAt <= :expirationDate')
                 ->andWhere('u.isActivated = false')
-                ->setParameter('expirationDate', $expirationDate)
+                ->setParameter('expirationDate', $expirationDate);
+
+
+            // Appliquer la pagination uniquement à partir du deuxième lot.
+            // Au premier appel, les deux curseurs sont null : aucune condition supplémentaire n'est nécessaire.
+            if ($cursorCreatedAt !== null && $cursorId !== null) {
+                $queryBuilder
+                    ->andWhere(
+                        // Première possibilité :
+                        // Récupérer les tokens dont la date de création est antérieure
+                        // à celle du dernier token du lot précédent.
+
+                        // Deuxième possibilité :
+                        // Si plusieurs tokens ont exactement la même date de création,
+                        // récupérer uniquement ceux dont l'identifiant est inférieur
+                        // à celui du dernier token du lot précédent.
+                        't.createdAt < :cursorCreatedAt
+                            OR 
+                        (t.createdAt = :cursorCreatedAt AND t.id < :cursorId)'
+                    )
+                    ->setParameter('cursorCreatedAt', $cursorCreatedAt)
+                    ->setParameter('cursorId', $cursorId);
+            }
+                
+            return $queryBuilder
                 ->orderBy('t.createdAt', 'DESC')
                 // départager deux tokens ayant exactement la même date de création.
                 ->addOrderBy('t.id', 'DESC') 

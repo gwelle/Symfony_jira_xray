@@ -41,9 +41,25 @@ class ExpiredTokenRefreshService implements ExpiredTokenRefreshInterface
         // Liste des comptes déjà traités pour éviter les doublons
         $processedAccounts = []; 
 
+        // Curseurs utilisés pour passer d'un lot au suivant.
+        $cursorCreatedAt = null;
+        $cursorId = null;
+
         do{
             // Récupérer les tokens expirés à traiter
-            $tokens = $this->expiredToken->findExpiredTokens($limit);
+            $tokens = $this->expiredToken->findExpiredTokens($limit,$cursorCreatedAt,$cursorId);
+
+            // Si aucun token n'est retourné, il n'y a plus rien à traiter.
+            if (empty($tokens)) {
+                break;
+            }
+
+            // Récupérer le dernier token du lot pour préparer le prochain appel.
+            $lastToken = end($tokens);
+
+            // Mémoriser sa date de création et son identifiant.
+            $cursorCreatedAt = $lastToken->getCreatedAt();
+            $cursorId = $lastToken->getId();
 
             foreach ($tokens as $token) {
                 $user = $token->getAccount();
@@ -82,7 +98,43 @@ class ExpiredTokenRefreshService implements ExpiredTokenRefreshInterface
                 // Vérifier qu'il correspond au token candidat
                 if ($activeToken !== $token) {
                     continue;
-            }
+                }
+
+                // Récupérer le dernier token archivé pour l'utilisateur
+                $lastArchivedToken = $this->lastTokenProvider->findLastArchivedTokenForUser($user);
+
+                $activeCreatedAt = $activeToken->getCreatedAt();
+                $archivedCreatedAt = $lastArchivedToken?->getCreatedAt();
+
+                if ($activeCreatedAt === null
+                    || ($lastArchivedToken !== null && $archivedCreatedAt === null)) {
+                    
+                    $this->logger->warning(
+                        'Date de création manquante pour un token.',
+                        [
+                            'account_id' => $userId,
+                            'active_token_id' => $activeToken->getId(),
+                            'archived_token_id' => $lastArchivedToken?->getId(),
+                        ]
+                    );
+
+                    continue;
+                }
+
+                // Vérifier si la date de création du dernier token archivé n'est pas antérieure 
+                // à celle du token actif
+                if ($lastArchivedToken !== null && $archivedCreatedAt >= $activeCreatedAt) {
+
+                    $this->logger->warning(
+                        'Le dernier token archivé est plus récent ou égal au token actif.',
+                        [
+                            'account_id' => $userId,
+                            'last_archived_token_id' => $lastArchivedToken->getId(),
+                            'active_token_id' => $activeToken->getId(),
+                        ]
+                    );
+                    continue;
+                }
 
                 try {
                     // Régénérer le token actif unique
@@ -96,8 +148,7 @@ class ExpiredTokenRefreshService implements ExpiredTokenRefreshInterface
                    /*
                     * On enregistre l'erreur dans les logs pour pouvoir
                     * identifier le token concerné et comprendre l'origine du problème.
-                    */
-                            
+                    */  
                     $this->logger->error(
                         'Échec de la régénération du token d’activation.',
                             [

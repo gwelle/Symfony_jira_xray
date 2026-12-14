@@ -46,14 +46,14 @@ class LastActivationTokenRepository extends ServiceEntityRepository implements L
 
     /**
      * Finds the last archived activation token for the given user.
-     * @param User $user The user whose last activation token is to be found.
+     * @param string $hashedToken The hashed activation token to be found.
      * @return LastActivationToken|null The last archived activation token or null if none found.
      */
-    public function  findLastArchivedTokenForUser(User $user): ?LastActivationToken
+    public function  findLastArchivedTokenForUser(string $hashedToken): ?LastActivationToken
     {
         return $this->createQueryBuilder('t')
-        ->andWhere('t.account = :user')
-        ->setParameter('user', $user)
+        ->andWhere('t.hashedToken = :hashedToken')
+        ->setParameter('hashedToken', $hashedToken)
         ->orderBy('t.createdAt', 'DESC')
         ->addOrderBy('t.id', 'DESC')
         ->setMaxResults(1)

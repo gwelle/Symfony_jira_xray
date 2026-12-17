@@ -12,7 +12,6 @@ use App\Entity\User;
 
 /**
  * @extends ServiceEntityRepository<LastActivationToken>
- *
  * @method LastActivationToken|null findLastArchivedTokenForUser(User $user)
  */
 class LastActivationTokenRepository extends ServiceEntityRepository implements LastActivationTokenProviderInterface
@@ -41,15 +40,15 @@ class LastActivationTokenRepository extends ServiceEntityRepository implements L
         $archived->setCreatedAt($oldActivationToken->getCreatedAt());
         $archived->setExpiredAt($oldActivationToken->getExpiredAt() ?? new DateTimeImmutable());
 
-        $this->getEntityManager()->persist($archived);
+        $this->getEntityManager()->persist($archived);;
     }
 
     /**
-     * Finds the last archived activation token for the given user.
-     * @param string $hashedToken The hashed activation token to be found.
+     * Finds the last archived activation token for the given user.     
+     * @param string $hashedToken The hashed token to search for.
      * @return LastActivationToken|null The last archived activation token or null if none found.
      */
-    public function  findLastArchivedTokenForUser(string $hashedToken): ?LastActivationToken
+    public function  findArchivedTokenByHash(string $hashedToken): ?LastActivationToken
     {
         return $this->createQueryBuilder('t')
         ->andWhere('t.hashedToken = :hashedToken')
@@ -61,5 +60,20 @@ class LastActivationTokenRepository extends ServiceEntityRepository implements L
         ->getOneOrNullResult();
     }
 
-    
+    /**
+     * Finds the latest archived activation token for the given user.     
+     * @param User $user The user to search for.
+     * @return LastActivationToken|null The last archived activation token or null if none found.
+     */
+    public function  findLatestArchivedTokenByUser(User $user): ?LastActivationToken
+    {
+        return $this->createQueryBuilder('t')
+        ->andWhere('t.account = :user')
+        ->setParameter('user', $user)
+        ->orderBy('t.createdAt', 'DESC')
+        ->addOrderBy('t.id', 'DESC')
+        ->setMaxResults(1)
+        ->getQuery()
+        ->getOneOrNullResult();
+    }
 }

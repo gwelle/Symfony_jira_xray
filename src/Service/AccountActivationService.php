@@ -51,10 +51,11 @@ class AccountActivationService implements AccountActivationInterface
         // 1. Rechercher le token correspondant dans les tokens actifs
         $activationToken = $this->tokenProvider->findByToken($hashedToken);
 
+
         if (!$activationToken) {
 
             // 2. Token inexistant → Rechercher le token dans les archives
-            $lastToken = $this->lastTokenProvider->findLastArchivedTokenForUser($hashedToken);
+            $lastToken = $this->lastTokenProvider->findArchivedTokenByHash($hashedToken);
 
             // 3. Token inconnu dans les deux tables
             if (!$lastToken) {
@@ -89,7 +90,7 @@ class AccountActivationService implements AccountActivationInterface
             }
 
             // Cas 3 : aucun token actif retrouvé
-            // MISSING_ACTIVE_TOKEN : traitement à définir
+            return new ActivationResult(ActivationStatus::MISSING_ACTIVE_TOKEN);
         }
 
         // 4. Get user from the active activation token

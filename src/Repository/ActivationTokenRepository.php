@@ -11,7 +11,6 @@ use App\Interfaces\ActivationTokenProviderInterface;
 use DateTimeImmutable;
 use RuntimeException;
 use Exception;
-use DateInterval;
 
 /**
  * @extends ServiceEntityRepository<ActivationToken>
@@ -84,7 +83,7 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
      * @return array<ActivationToken> An array of ActivationToken entities.
      */
     public function findExpiredTokens(int $limit = 50, ?DateTimeImmutable $cursorCreatedAt = null,
-        ?int $cursorId = null): array
+        ?int $cursorId = null, ?int $userId = null): array
     {
         try{
             $expirationDate = new DateTimeImmutable('-5 minutes');
@@ -96,7 +95,6 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
                 ->andWhere('t.createdAt <= :expirationDate')
                 ->andWhere('u.isActivated = false')
                 ->setParameter('expirationDate', $expirationDate);
-
 
             // Appliquer la pagination uniquement à partir du deuxième lot.
             // Au premier appel, les deux curseurs sont null : aucune condition supplémentaire n'est nécessaire.
@@ -117,6 +115,12 @@ class ActivationTokenRepository extends ServiceEntityRepository implements Activ
                     )
                     ->setParameter('cursorCreatedAt', $cursorCreatedAt)
                     ->setParameter('cursorId', $cursorId);
+            }
+
+            if ($userId !== null) {
+                $queryBuilder
+                    ->andWhere('u.id = :userId')
+                    ->setParameter('userId', $userId);
             }
                 
             return $queryBuilder

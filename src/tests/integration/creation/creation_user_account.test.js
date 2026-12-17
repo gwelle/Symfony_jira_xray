@@ -1,5 +1,4 @@
-import { createUser } from '../../utils.js';
-import { randomFirstName, randomPasswordPair } from '../../utils.js';
+import { createUser, randomFirstName, randomPasswordPair } from '../../creation_user_utils.js';
 
 // Récupérer la variable d'environnement
 const API_URL = process.env.API_PLATFORM_URL;

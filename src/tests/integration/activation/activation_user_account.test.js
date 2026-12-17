@@ -1,138 +1,233 @@
-import { activateUser, createUser, expectValidResponse, testActivateExpiredToken, resendEmailActivation, 
-  getActivationLinkFromMailHog, extractActivationToken } from '../../utils.js';
+import { createUser } from '../../creation_user_utils.js';
+import { activateUser, getActivationLinkFromMailHog, 
+  extractActivationToken } from '../../activation_account_utils.js';
 
 // Récupérer les variable d'environnement
 const apiUrl = process.env.API_PLATFORM_URL;
 const frontEndUrl = process.env.URL_LOGIN_FRONT;
-const tokenInvalid = process.env.TOKEN_INVALID;
-const tokenExpired = process.env.TOKEN_EXPIRED;
-const fakeUserEmail = process.env.FAKE_USER_EMAIL;
 
-if (!apiUrl || !tokenInvalid || !tokenExpired || !fakeUserEmail || !frontEndUrl) {
+if (!apiUrl || !frontEndUrl) {
   throw new Error('Environment variables are not defined');
 }
 
 let activationToken = "";
-let activationLink = "";
 let response;
-let redirectUrl = "";
+let { response: createResponse, payload: payload } = {};
+
+/**
+ * Wait for the specified number of milliseconds.
+ * @param {number} ms 
+ * @returns {Promise<void>} 
+ */
+async function wait(ms){
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
+ * Retrieve and extract the activation token for a given email.
+ * @param {string} email 
+ * @returns {Promise<void>}
+ */
+async function getActivationTokenFromMailHog(email){
+  const activationLink = await getActivationLinkFromMailHog(email);
+  return extractActivationToken(activationLink);
+}
+
+/**
+ * Create a new user account.
+ * Creates a new user account by calling the createUser function with the API URL.
+ * Expects the response status to be 201.
+ * @returns {Promise<{response: Response, payload: any}>}
+ */
+async function createAccount() {
+  const { response: createResponse, payload: payload } = await createUser(apiUrl);
+  expect(createResponse.status).toBe(201);
+  return { response: createResponse, payload: payload };
+}
+
+/**
+ * Activate the user account using the previously retrieved activation token.
+ * Expects the response status to be 302.
+ * @returns {Promise<void>}
+ */
+async function activateAccount(activationToken) {
+  ({ response } = await activateUser(apiUrl, activationToken));
+  expect(response.status).toBe(302);
+  return { response };
+}
+
+/**
+ * Expect the response to redirect to the login page with the specified activation status.
+ * @param {Response} response 
+ * @param {*} activationStatus 
+ */
+function expectActivationRedirect(response, activationStatus) {
+  const redirectUrl = response.headers.get('location');
+  expect(redirectUrl).toBeDefined();
+  expect(redirectUrl).toContain(`${frontEndUrl}/login?activation=${activationStatus}`);
+}
 
 describe('Activate User Account', () => {
   it('should create user, retrieve token, and activate successfully', async () => {
 
     // === Création d’un utilisateur ===
-    const { response: createResponse, payload: payload } = await createUser(apiUrl);
-    expect(createResponse.status).toBe(201);
+    ({ payload } = await createAccount());
 
     // Attendre un court instant pour que l'email soit disponible dans MailHog
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    await wait(2000);
 
     // ===  Récupération du token pour ce user ===
-    activationLink = await getActivationLinkFromMailHog(payload.email);
-    activationToken = extractActivationToken(activationLink);
+    activationToken = await getActivationTokenFromMailHog(payload.email);
 
     // === Activation de l'utilisateur ===
-    ({ response } = await activateUser(apiUrl, activationToken));
-    expect(response.status).toBe(302);
+     ({ response } = await activateAccount(activationToken));
 
     // === Vérification de la redirection après activation ===
-    redirectUrl = response.headers.get('location');
-    expect(redirectUrl).toBeDefined();
-    expect(redirectUrl).toContain(`${frontEndUrl}/login?activation=success`);
+    expectActivationRedirect(response, 'success');
 
   });
 
   it('should return a message already activated', async () => {
-    
-    ({ response } = await activateUser(apiUrl, activationToken));
-    expect(response.status).toBe(302);
+
+    // === Création d’un utilisateur ===
+    ({ payload } = await createAccount());
+
+    // Attendre un court instant pour que l'email soit disponible dans MailHog
+    await wait(2000);
+
+    // ===  Récupération du token pour ce user ===
+    activationToken = await getActivationTokenFromMailHog(payload.email);
+
+    // === Première activation du compte ===
+    ({ response } = await activateAccount(activationToken));
+
+    // === Vérification de la redirection pour un compte déjà activé ===
+    ({ response } = await activateAccount(activationToken));
 
     // === Vérification de la redirection après activation ===
-    redirectUrl = response.headers.get('location');
-    expect(redirectUrl).toBeDefined();
-    expect(redirectUrl).toContain(`${frontEndUrl}/login?activation=already_activated`);
+    expectActivationRedirect(response, 'already_activated');
 
   });
 
   it('should return a message invalid token', async () => {
+
+    // === Création d’un utilisateur ===
+    ({ payload } = await createAccount());
+
+    // Attendre un court instant pour que l'email soit disponible dans MailHog
+    await wait(2000);
+
+    // ===  Récupération du token pour ce user ===
+    activationToken = await getActivationTokenFromMailHog(payload.email);
+
+    // === Corruption du token pour le rendre invalide ===
     activationToken +=  `$`;
-    ({ response } = await activateUser(apiUrl, activationToken));
-    expect(response.status).toBe(302);
+
+    // === Activation de l'utilisateur ===
+    ({ response } = await activateAccount(activationToken));
 
     // === Vérification de la redirection après activation ===
-    redirectUrl = response.headers.get('location');
-    expect(redirectUrl).toBeDefined();
-    expect(redirectUrl).toContain(`${frontEndUrl}/login?activation=invalid`);
+    expectActivationRedirect(response, 'invalid');
+
   });
 
-  
-  /*it('should return a message token expired', async () => {
-    const getResponse = await fetch(`${apiUrl}/refresh_tokens`, {
+  it('should return a message token expired', async () => {
+    
+    // === Création d’un utilisateur ===
+    ({ response: createResponse, payload: payload } = await createAccount());
+
+    // Attendre un court instant pour que l'email soit disponible dans MailHog
+    await wait(2000);
+
+    // ===  Récupération du token pour ce user ===
+    activationToken = await getActivationTokenFromMailHog(payload.email);
+
+    // === Récupération des données de l'utilisateur créé
+    const user = await createResponse.json();
+
+    const refreshTokenRequest = await fetch(`${apiUrl}/prepare_activation_token/${user.id}/expired`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
     });
-    const data = await expectValidResponse(getResponse, 200);
-    expect(data.message).toMatch(/Tokens regenerated after many token expirations/);
 
-    await testActivateExpiredToken({ apiUrl, tokenExpired, maxAttempts: 4 })
-  });
+    const refreshTokenResponse = await refreshTokenRequest.json();
 
-  it('should return 429 after max refresh attempts', async () => {
+    expect(refreshTokenRequest.status).toBe(200);
+    expect(refreshTokenResponse.message).toMatch(/Token expired successfully/);
+
+    ({ response } = await activateAccount(activationToken));
+
+    // === Vérification de la redirection après activation ===
+    expectActivationRedirect(response, 'expired');
+
+  },10000);
+
+  it('should return a message when activating an already replaced token', async () => {
+    
+    // === Création d’un utilisateur ===
+    ({ response: createResponse, payload: payload } = await createAccount());
+
+    // Attendre un court instant pour que l'email soit disponible dans MailHog
+    await wait(2000);
+
+    // ===  Récupération du token pour ce user ===
+    activationToken = await getActivationTokenFromMailHog(payload.email);
+
+    // === Récupération des données de l'utilisateur créé
+    const user = await createResponse.json();
+
+    const refreshTokenRequest = await fetch(`${apiUrl}/prepare_activation_token/${user.id}/replaced`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+    });
+
+    const refreshTokenResponse = await refreshTokenRequest.json();
+
+    expect(refreshTokenRequest.status).toBe(200);
+    expect(refreshTokenResponse.message).toMatch(/Activation token already replaced/);
+
+    ({ response } = await activateAccount(activationToken));
+    ({ response } = await activateAccount(activationToken));
+
+    // === Vérification de la redirection après activation ===
+    expectActivationRedirect(response, 'replaced');
+
+  },10000);
+
+  it('should return a message when activating a missing active token', async () => {
+    
+    // === Création d’un utilisateur ===
+    ({ response: createResponse, payload: payload } = await createAccount());
+
+    // Attendre un court instant pour que l'email soit disponible dans MailHog
+    await wait(2000);
+
+    // ===  Récupération du token pour ce user ===
+    activationToken = await getActivationTokenFromMailHog(payload.email);
+
+    // === Récupération des données de l'utilisateur créé
+    const user = await createResponse.json();
+
+    const missingTokenRequest = await fetch(`${apiUrl}/prepare_activation_token/${user.id}/missing_active_token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+    });
+
+    const missingTokenResponse = await missingTokenRequest.json();
+
+    expect(missingTokenRequest.status).toBe(200);
+    expect(missingTokenResponse.message).toMatch(/Missing active token/);
+
+    ({ response } = await activateAccount(activationToken));
+    ({ response } = await activateAccount(activationToken));
+
+    // === Vérification de la redirection après activation ===
+    expectActivationRedirect(response, 'missing_active_token');
+
+  },10000);
+
+  it.skip('should return 429 after max refresh attempts', async () => {
       await testActivateExpiredToken({ apiUrl, tokenExpired, maxAttempts: 3 })
   });
-
-  it('should create an user and resend activation email', async () => {
-
-    const { response: createResponse } = await createUser(apiUrl);
-    const userData = await createResponse.json();
-    expect(createResponse.status).toBe(201);
-    expect(userData.email).toBe(createPayload.email);
-
-    // Tester la limite de tentatives de renvoi d'email
-    let attempts = 0;           // emails valides envoyés
-    let totalAttempts = 0;      // toutes tentatives
-    const maxAttempts = 3;      // côté serveur
-    const maxTotalAttempts = 6; // limite pour éviter boucle infinie
-
-    // Tant que le nombre de tentatives valides est inférieur à la limite
-    // et que le nombre total de tentatives n’a pas dépassé le maximum
-    while (attempts < maxAttempts && totalAttempts < maxTotalAttempts) {
-      //const { response: resendResponse } = await resendEmailActivation(apiUrl, fakeUserEmail);
-      const { response: resendResponse } = await resendEmailActivation(apiUrl, userData.email);
-      const status = resendResponse.status;
-      const resendData = await expectValidResponse(resendResponse, [200, 404, 429]);
-
-      totalAttempts++; // Incrémente à chaque tentative
-
-      // Si le statut est 200, on incrémente les tentatives et on vérifie le message
-      if(resendResponse.status === 200) {
-        attempts++;
-        expect(resendData.status).toMatch(/resend/);
-        expect(resendData.info).toMatch(/Checking resend email/);
-      }
-      // Si le statut est 404, on vérifie le message et on continue la boucle
-      else if (status === 404) {
-        expect(resendData.status).toMatch(/handled/);
-        expect(resendData.info).toMatch(/Checking resend email/);
-      }
-      // Si le statut est 429, on vérifie le message et on sort de la boucle
-      else if (status === 429) {
-        expect(resendData.status).toMatch(/error/);
-        expect(resendData.error).toMatch(/Max resend reached/);
-        break;
-      }
-      else {
-        throw new Error(`Unexpected status ${status}: ${JSON.stringify(resendData)}`);
-      }
-
-      // petite pause pour éviter d’enchaîner trop vite
-      await new Promise(r => setTimeout(r, 300));
-    }
-    // Vérifie que le nombre de tentatives valides n’a pas dépassé la limite
-    // et que le nombre total de tentatives est raisonnable
-    expect(attempts).toBeLessThanOrEqual(maxAttempts);
-    expect(totalAttempts).toBeLessThanOrEqual(maxTotalAttempts);
-    
-  });*/
 
 });

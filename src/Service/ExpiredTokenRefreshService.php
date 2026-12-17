@@ -34,9 +34,10 @@ class ExpiredTokenRefreshService implements ExpiredTokenRefreshInterface
     /**
      * Refreshes expired activation tokens for users who haven't activated their accounts.
      * @param int $limit The maximum number of tokens to process.
+     * @param int|null $userId The ID of the user whose tokens should be refreshed, or null for all users.
      * @return void
      */
-    public function refreshExpiredTokens(int $limit = 50): void{
+    public function refreshExpiredTokens(int $limit = 50, ?int $userId = null): void{
         
         // Liste des comptes déjà traités pour éviter les doublons
         $processedAccounts = []; 
@@ -47,7 +48,7 @@ class ExpiredTokenRefreshService implements ExpiredTokenRefreshInterface
 
         do{
             // Récupérer les tokens expirés à traiter
-            $tokens = $this->expiredToken->findExpiredTokens($limit,$cursorCreatedAt,$cursorId);
+            $tokens = $this->expiredToken->findExpiredTokens($limit,$cursorCreatedAt,$cursorId,$userId);
 
             // Si aucun token n'est retourné, il n'y a plus rien à traiter.
             if (empty($tokens)) {
@@ -101,7 +102,7 @@ class ExpiredTokenRefreshService implements ExpiredTokenRefreshInterface
                 }
 
                 // Récupérer le dernier token archivé pour l'utilisateur
-                $lastArchivedToken = $this->lastTokenProvider->findLastArchivedTokenForUser($user);
+                $lastArchivedToken = $this->lastTokenProvider->findLatestArchivedTokenByUser($user);
 
                 $activeCreatedAt = $activeToken->getCreatedAt();
                 $archivedCreatedAt = $lastArchivedToken?->getCreatedAt();

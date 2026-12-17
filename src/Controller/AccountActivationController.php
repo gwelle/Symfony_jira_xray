@@ -8,13 +8,18 @@ use Symfony\Component\Routing\Attribute\Route;
 use App\Entity\User;
 use App\Entity\ActivationToken;
 use Throwable;
+use DateTimeImmutable;
 use App\Interfaces\AccountActivationInterface;
-use App\Interfaces\GenerateTokenInterface;
+use App\Interfaces\ActivationTokenProviderInterface;
+use App\Interfaces\ExpiredTokenRefreshInterface;
+use App\Interfaces\LastActivationTokenProviderInterface;
 use App\Interfaces\RegenerateTokenInterface;
+use App\Interfaces\UserProviderInterface;
 use App\Message\EmailSender;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Response\ResendMailResponse;
 use App\Response\RedirectFrontEndResponse;
+use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -25,15 +30,15 @@ final class AccountActivationController extends AbstractController
     /**
      * Constructor.
      * @param AccountActivationInterface $accountActivation
-     * @param GenerateTokenInterface $tokenGenerator
      * @param RegenerateTokenInterface $tokenRegenerator
+     * @param ExpiredTokenRefreshInterface $expiredToken
      * @param EntityManagerInterface $entityManager
      * @param MessageBusInterface $bus
      */
     public function __construct(
         private AccountActivationInterface $accountActivation,
-        private GenerateTokenInterface $tokenGenerator,
         private RegenerateTokenInterface $tokenRegenerator,
+        private ExpiredTokenRefreshInterface $expiredToken,
         private EntityManagerInterface $entityManager,
         private MessageBusInterface $bus
     ) {}
@@ -73,6 +78,10 @@ final class AccountActivationController extends AbstractController
                     return new RedirectFrontendResponse(['activation' =>  'expired']);
                 case 'blocked':
                     return new RedirectFrontendResponse(['activation' =>  'many_too_requests']);
+                case 'replaced':
+                    return new RedirectFrontendResponse(['activation' =>  'replaced']);
+                case 'missing_active_token':
+                    return new RedirectFrontendResponse(['activation' =>  'missing_active_token']);
                 case 'invalid':
                 default:
                     return new RedirectFrontendResponse(['activation' =>  'invalid']);
@@ -142,5 +151,89 @@ final class AccountActivationController extends AbstractController
         ));
 
         return new ResendMailResponse(['resend' => 'success'],200);
+    }
+
+    /**
+     * Refreshes expired activation tokens for users who haven't activated their accounts.
+     * @param int $userId The ID of the user whose expired tokens should be refreshed.
+     * @param UserProviderInterface $userProvider The user provider interface instance.
+     * @param ActivationTokenProviderInterface $activationTokenProvider The activation token provider instance. 
+     * @param LastActivationTokenProviderInterface $lastActivationTokenProvider The last activation token provider instance.
+     * @param EntityManagerInterface $entityManager The entity manager instance.
+     * @param string $scenario The scenario for refreshing the token.
+     * @return JsonResponse A JSON response indicating the result of the token refresh operation.
+     */
+    #[Route('/api/users/prepare_activation_token/{userId}/{scenario}', name: 'prepare_activation_token', 
+        methods: ['POST'], defaults: ['scenario' => "replaced"])]
+    public function prepareActivationTokenScenario(
+        int $userId, 
+        UserProviderInterface $userProvider,
+        ActivationTokenProviderInterface $activationTokenProvider,
+        LastActivationTokenProviderInterface $lastActivationTokenProvider,
+        EntityManagerInterface $entityManager,
+        string $scenario = "replaced",
+        ): JsonResponse
+    {
+        // Récupérer l'utilisateur par son id
+        $user = $userProvider->getUserById($userId);
+
+        if (!$user) {
+            return new JsonResponse(['message' => 'User not found'], 404);
+        }
+
+        // Récupérer le dernier token d'activation de l'utilisateur
+        $token = $activationTokenProvider->findActiveForUser($user);
+
+        if (!$token) {
+            return new JsonResponse(['message' => 'Activation token not found'], 404);
+        }
+
+        if ($scenario === 'expired' || $scenario === 'replaced') {
+
+            // Simuler l'expiration du token et enregistrer la modification
+            $token->setCreatedAt(new DateTimeImmutable('-6 minutes'));
+            $entityManager->flush();
+        
+            if ($scenario === 'replaced') {
+                // Déclencher le renouvellement automatique pour ce compte uniquement
+                $this->expiredToken->refreshExpiredTokens(userId: $userId);
+
+                return new JsonResponse([
+                    'status' => 'success',
+                    'message' => 'Activation token already replaced',
+                ], 200);
+            }
+    
+            return new JsonResponse([
+                'status' => 'success',
+                'message' => 'Token expired successfully',
+            ], 200);
+        }
+
+        if($scenario === 'missing_active_token') {
+
+            // Vérifier que le compte n'est pas déjà activé
+            if ($user->isActivated()) {
+                return new JsonResponse([
+                    'status' => 'error',
+                    'message' => 'Account already activated'
+                ], 400);
+            }
+
+            // On archive le token actif, on le supprime de la bdd et on enregistre la modification
+            $lastActivationTokenProvider->saveLastToken($token);
+            $user->removeActivationToken($token);
+            $entityManager->flush();
+
+            return new JsonResponse([
+                'status' => 'success',
+                'message' => 'Missing active token'
+            ], 200);
+        }
+
+        return new JsonResponse([
+            'status' => 'error',
+            'message' => 'Unsupported activation token scenario'
+        ], 400);
     }
 }

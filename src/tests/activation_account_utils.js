@@ -77,57 +77,20 @@ export async function activateUser(apiUrl, activationToken) {
       'Accept': 'application/ld+json, application/json, */*;q=0.8'
     }
   });
-
   return { response };
 }
 
-/** 
- * Vérifie qu'une réponse est valide et au format JSON
- * @param {*} response 
- * @param {*} expectedStatus 
- * @returns 
- */
-export async function expectValidResponse(response, expectedStatus) {
-  // Autorise soit un nombre, soit un tableau de nombres
-  const allowedStatuses = Array.isArray(expectedStatus) ? expectedStatus : [expectedStatus];
-
-  // Vérifie que le statut HTTP reçu fait partie des statuts attendus
-  expect(allowedStatuses).toContain(response.status);
-
-  const text = await response.text();
-  const contentType = response.headers.get('content-type') || '';
-
-  if (!contentType.includes('json')) {
-    throw new Error(`Expected JSON but got: ${contentType}`);
-  }
-  return JSON.parse(text);
-}
-
 /**
- * Teste l'activation avec un token expiré, en gérant la limite de tentatives
- * @param {*} apiUrl
- * @param {*} tokenExpired
- * @param {*} maxAttempts
- * @return {*}
+ * Simule l'état du token d'activation pour un utilisateur donné et un scénario spécifique
+ * @param {*} apiUrl 
+ * @param {*} user 
+ * @param {*} scenario 
+ * @returns {Promise<{response: Response}>} La réponse de l'API
  */
-export async function testActivateExpiredToken({ apiUrl, tokenExpired, maxAttempts = 4 } = {}) {
-  for (let i = 0; i < maxAttempts; i++) {
-    const { response } = await activateUser(apiUrl, tokenExpired);
-    const status = response.status;
-    const result = await response.json();
-
-    if (status === 410) {
-      // Token expiré
-      expect(result.error).toMatch(/expired/);
-    } 
-    else if (status === 429) {
-      // Limite atteinte
-      expect(result.error).toMatch(/many_too_requests/);
-      break; // inutile de continuer
-    } 
-    else {
-      throw new Error(`Unexpected status ${status}: ${JSON.stringify(result)}`);
-    }
-    await new Promise(r => setTimeout(r, 300)); // pause facultative
-  }
+export async function simulateActivationTokenState(apiUrl, user, scenario) {
+  const response = await fetch(`${apiUrl}/simulate_activation_token_state/${user.id}/${scenario}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json',},
+    });
+  return { response };
 }

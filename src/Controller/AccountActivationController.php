@@ -51,6 +51,7 @@ final class AccountActivationController extends AbstractController
      */
     #[Route('/api/users/activate_account/{token}', name: 'user_activate', methods: ['GET'])]
     public function activate(string $token): RedirectFrontEndResponse
+    
     {
         $hashedToken = hash('sha256', $token);
     
@@ -101,6 +102,7 @@ final class AccountActivationController extends AbstractController
      */
     #[Route('/api/users/resend_activation_account', name: 'user_resend_activation', methods: ['POST'])]
     public function resendActivationEmail(Request $request,
+        ActivationTokenProviderInterface $activationTokenProvider,
         #[Autowire(service: 'limiter.token_invalid_limiter')]
         RateLimiterFactory $tokenInvalidLimiter): ResendMailResponse {
 
@@ -130,7 +132,7 @@ final class AccountActivationController extends AbstractController
         }
 
         // Récupérer le token actif de l'utilisateur
-        $activationToken = $user->getActivationTokens()->first();
+        $activationToken = $activationTokenProvider->findActiveForUser($user);
 
         if (!$activationToken instanceof ActivationToken) {
             return new ResendMailResponse(['resend' => 'error'], 500);
@@ -163,7 +165,7 @@ final class AccountActivationController extends AbstractController
      * @param string $scenario The scenario for refreshing the token.
      * @return JsonResponse A JSON response indicating the result of the token refresh operation.
      */
-    #[Route('/api/users/prepare_activation_token/{userId}/{scenario}', name: 'prepare_activation_token', 
+    #[Route('/api/users/simulate_activation_token_state/{userId}/{scenario}', name: 'simulate_activation_token_state', 
         methods: ['POST'], defaults: ['scenario' => "replaced"])]
     public function prepareActivationTokenScenario(
         int $userId, 

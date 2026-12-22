@@ -1,6 +1,9 @@
 import { createUser } from '../../creation_user_utils.js';
 import { activateUser, getActivationLinkFromMailHog, 
-  extractActivationToken } from '../../activation_account_utils.js';
+  extractActivationToken, simulateActivationTokenState } from '../../activation_account_utils.js';
+import dotenv from 'dotenv';
+
+dotenv.config({ path: '.env' });
 
 // Récupérer les variable d'environnement
 const apiUrl = process.env.API_PLATFORM_URL;
@@ -13,6 +16,8 @@ if (!apiUrl || !frontEndUrl) {
 let activationToken = "";
 let response;
 let { response: createResponse, payload: payload } = {};
+let { response: refreshTokenRequest } = {};
+let { response: missingTokenRequest } = {};
 
 /**
  * Wait for the specified number of milliseconds.
@@ -74,7 +79,7 @@ describe('Activate User Account', () => {
     ({ payload } = await createAccount());
 
     // Attendre un court instant pour que l'email soit disponible dans MailHog
-    await wait(2000);
+    await wait(3000);
 
     // ===  Récupération du token pour ce user ===
     activationToken = await getActivationTokenFromMailHog(payload.email);
@@ -85,7 +90,7 @@ describe('Activate User Account', () => {
     // === Vérification de la redirection après activation ===
     expectActivationRedirect(response, 'success');
 
-  });
+  },10000);
 
   it('should return a message already activated', async () => {
 
@@ -93,7 +98,7 @@ describe('Activate User Account', () => {
     ({ payload } = await createAccount());
 
     // Attendre un court instant pour que l'email soit disponible dans MailHog
-    await wait(2000);
+    await wait(3000);
 
     // ===  Récupération du token pour ce user ===
     activationToken = await getActivationTokenFromMailHog(payload.email);
@@ -107,7 +112,7 @@ describe('Activate User Account', () => {
     // === Vérification de la redirection après activation ===
     expectActivationRedirect(response, 'already_activated');
 
-  });
+  },10000);
 
   it('should return a message invalid token', async () => {
 
@@ -115,7 +120,7 @@ describe('Activate User Account', () => {
     ({ payload } = await createAccount());
 
     // Attendre un court instant pour que l'email soit disponible dans MailHog
-    await wait(2000);
+    await wait(3000);
 
     // ===  Récupération du token pour ce user ===
     activationToken = await getActivationTokenFromMailHog(payload.email);
@@ -129,7 +134,7 @@ describe('Activate User Account', () => {
     // === Vérification de la redirection après activation ===
     expectActivationRedirect(response, 'invalid');
 
-  });
+  },10000);
 
   it('should return a message token expired', async () => {
     
@@ -137,7 +142,7 @@ describe('Activate User Account', () => {
     ({ response: createResponse, payload: payload } = await createAccount());
 
     // Attendre un court instant pour que l'email soit disponible dans MailHog
-    await wait(2000);
+    await wait(3000);
 
     // ===  Récupération du token pour ce user ===
     activationToken = await getActivationTokenFromMailHog(payload.email);
@@ -145,11 +150,7 @@ describe('Activate User Account', () => {
     // === Récupération des données de l'utilisateur créé
     const user = await createResponse.json();
 
-    const refreshTokenRequest = await fetch(`${apiUrl}/prepare_activation_token/${user.id}/expired`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-    });
-
+    ({ response: refreshTokenRequest } = await simulateActivationTokenState(apiUrl, user, 'expired'));
     const refreshTokenResponse = await refreshTokenRequest.json();
 
     expect(refreshTokenRequest.status).toBe(200);
@@ -168,7 +169,7 @@ describe('Activate User Account', () => {
     ({ response: createResponse, payload: payload } = await createAccount());
 
     // Attendre un court instant pour que l'email soit disponible dans MailHog
-    await wait(2000);
+    await wait(3000);
 
     // ===  Récupération du token pour ce user ===
     activationToken = await getActivationTokenFromMailHog(payload.email);
@@ -176,11 +177,7 @@ describe('Activate User Account', () => {
     // === Récupération des données de l'utilisateur créé
     const user = await createResponse.json();
 
-    const refreshTokenRequest = await fetch(`${apiUrl}/prepare_activation_token/${user.id}/replaced`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-    });
-
+    ({ response: refreshTokenRequest } = await simulateActivationTokenState(apiUrl, user, 'replaced'));
     const refreshTokenResponse = await refreshTokenRequest.json();
 
     expect(refreshTokenRequest.status).toBe(200);
@@ -200,7 +197,7 @@ describe('Activate User Account', () => {
     ({ response: createResponse, payload: payload } = await createAccount());
 
     // Attendre un court instant pour que l'email soit disponible dans MailHog
-    await wait(2000);
+    await wait(3000);
 
     // ===  Récupération du token pour ce user ===
     activationToken = await getActivationTokenFromMailHog(payload.email);
@@ -208,11 +205,7 @@ describe('Activate User Account', () => {
     // === Récupération des données de l'utilisateur créé
     const user = await createResponse.json();
 
-    const missingTokenRequest = await fetch(`${apiUrl}/prepare_activation_token/${user.id}/missing_active_token`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-    });
-
+    ({ response: missingTokenRequest } = await simulateActivationTokenState(apiUrl, user, 'missing_active_token'));
     const missingTokenResponse = await missingTokenRequest.json();
 
     expect(missingTokenRequest.status).toBe(200);
@@ -225,9 +218,4 @@ describe('Activate User Account', () => {
     expectActivationRedirect(response, 'missing_active_token');
 
   },10000);
-
-  it.skip('should return 429 after max refresh attempts', async () => {
-      await testActivateExpiredToken({ apiUrl, tokenExpired, maxAttempts: 3 })
-  });
-
 });

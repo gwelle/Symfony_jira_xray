@@ -15,7 +15,7 @@ use App\Interfaces\RateLimiterInterface;
 
 use App\Dto\ActivationResult;
 
-use App\Enums\ActivationStatus;
+use App\Enum\ActivationStatus;
 
 use Symfony\Component\RateLimiter\RateLimiterFactory;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;

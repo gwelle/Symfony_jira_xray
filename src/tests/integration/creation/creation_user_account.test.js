@@ -1,4 +1,4 @@
-import { createUser, randomFirstName, randomPasswordPair } from '../../creation_user_utils.js';
+import { createUser, randomFirstName, randomPasswordPair, randomEmail } from '../../creation_user_utils.js';
 
 // Récupérer la variable d'environnement
 const API_URL = process.env.API_PLATFORM_URL;
@@ -84,10 +84,16 @@ if (!API_URL) {
     });
 
       it('should return 422 Unprocessable Entity for email already', async () => {
-        const usedEmail = 'mslyev.csiann5z@gmail.com';
-        const { response } = await createUser(API_URL, { email: usedEmail });
-        expect(response.status).toBe(422);
-        expect(response.statusText).toEqual('Unprocessable Entity');
+        const usedEmail = randomEmail();
+        
+        // Première création : elle doit réussir
+        const firstResponse = await createUser(API_URL, { email: usedEmail });
+        expect(firstResponse.response.status).toBe(201);
+
+        // Deuxième création avec la même adresse
+        const secondResponse = await createUser(API_URL, { email: usedEmail });
+        expect(secondResponse.response.status).toBe(422);
+        expect(secondResponse.response.statusText).toBe('Unprocessable Entity');
       });
 
       it('should return 422 Unprocessable Entity both passwords do not match', async () => {

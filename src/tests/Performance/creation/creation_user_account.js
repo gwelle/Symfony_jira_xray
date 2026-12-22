@@ -1,6 +1,6 @@
 import http from 'k6/http';
 import { check, fail } from 'k6';
-import { randomFirstName, randomLastName, randomEmail, randomPasswordPair } from '../../utils.js';
+import { randomFirstName, randomLastName, randomEmail, randomPasswordPair } from '../../creation_user_utils.js';
 
 // Configuration test options
 export const options = {

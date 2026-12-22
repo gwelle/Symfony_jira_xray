@@ -2,7 +2,7 @@
 
 namespace App\Dto;
 
-use App\Enums\ActivationStatus;
+use App\Enum\ActivationStatus;
 
 class ActivationResult
 {

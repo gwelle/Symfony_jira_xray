@@ -60,9 +60,9 @@ final class AccountActivationController extends AbstractController
         try {
             switch ($status) {
                 case 'success':
-                    return new RedirectFrontendResponse(['activation' =>  'success']);
+                    return new RedirectFrontEndResponse(['activation' =>  'success']);
                 case 'already_activated':
-                    return new RedirectFrontendResponse(['activation' =>  'already_activated']);
+                    return new RedirectFrontEndResponse(['activation' =>  'already_activated']);
                 case 'expired':
                     $tokenExpired = $results->data ?? null; // objet ActivationToken
                     $user = $tokenExpired->getAccount();
@@ -76,21 +76,21 @@ final class AccountActivationController extends AbstractController
                         $user->getId(),
                         $newToken
                     ));
-                    return new RedirectFrontendResponse(['activation' =>  'expired']);
+                    return new RedirectFrontEndResponse(['activation' =>  'expired']);
                 case 'blocked':
-                    return new RedirectFrontendResponse(['activation' =>  'many_too_requests']);
+                    return new RedirectFrontEndResponse(['activation' =>  'many_too_requests']);
                 case 'replaced':
-                    return new RedirectFrontendResponse(['activation' =>  'replaced']);
+                    return new RedirectFrontEndResponse(['activation' =>  'replaced']);
                 case 'missing_active_token':
-                    return new RedirectFrontendResponse(['activation' =>  'missing_active_token']);
+                    return new RedirectFrontEndResponse(['activation' =>  'missing_active_token']);
                 case 'invalid':
                 default:
-                    return new RedirectFrontendResponse(['activation' =>  'invalid']);
+                    return new RedirectFrontEndResponse(['activation' =>  'invalid']);
                 }
             }
             
         catch (Throwable $e) {
-            return new RedirectFrontendResponse(['activation' => 'error']);
+            return new RedirectFrontEndResponse(['activation' => 'error']);
         }
     }
 

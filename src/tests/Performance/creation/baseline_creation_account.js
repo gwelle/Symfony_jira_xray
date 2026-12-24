@@ -20,6 +20,18 @@ const profiles = {
   baseline_5_50: {
     vus: 5,
     iterations: 50
+  },
+  baseline_10_50: {
+    vus: 10,
+    iterations: 50
+  },
+  baseline_15_50: {
+    vus: 15,
+    iterations: 50
+  },
+  baseline_20_50: {
+    vus: 15,
+    iterations: 50
   }
 }
 

@@ -1,5 +1,9 @@
 import { createUser, randomFirstName, randomPasswordPair, randomEmail } from '../../creation_user_utils.js';
 
+import dotenv from 'dotenv';
+
+dotenv.config({ path: '.env.test.local' });
+
 // Récupérer la variable d'environnement
 const API_URL = process.env.API_PLATFORM_URL;
 if (!API_URL) {

@@ -3,7 +3,8 @@ import { activateUser, getActivationLinkFromMailHog,
   extractActivationToken, simulateActivationTokenState } from '../../activation_account_utils.js';
 import dotenv from 'dotenv';
 
-dotenv.config({ path: '.env' });
+dotenv.config({ path: '.env.test' });
+dotenv.config({ path: '.env.test.local' });
 
 // Récupérer les variable d'environnement
 const apiUrl = process.env.API_PLATFORM_URL;
